@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api.v1.auth import router as auth_v1_router
+from app.api.v1.demands import router as demands_v1_router
+from app.api.v1.donations import router as donations_v1_router
 from app.api.v1.health import build_health_payload
 from app.api.v1.health import router as health_v1_router
+from app.api.v1.jobs import router as jobs_v1_router
+from app.api.v1.platform import router as platform_v1_router
 from app.core.config import SAFETY_DISCLAIMER, Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.security import RequestIDMiddleware, SecurityHeadersMiddleware
 from app.db.session import create_db_engine, create_session_factory
-from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
 
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
@@ -31,10 +37,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="AnnaSetu API",
         version=settings.APP_VERSION,
-        description=(
-            "Hyperlocal surplus food rescue & coordination API. "
-            + SAFETY_DISCLAIMER
-        ),
+        description=("Hyperlocal surplus food rescue & coordination API. " + SAFETY_DISCLAIMER),
         docs_url=None if is_prod else "/docs",
         redoc_url=None if is_prod else "/redoc",
         openapi_url=None if is_prod else "/openapi.json",
@@ -74,7 +77,16 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         http_status, payload = build_health_payload(request)
         return JSONResponse(status_code=http_status, content=payload.model_dump())
 
-    app.include_router(health_v1_router, prefix=settings.API_V1_PREFIX)
+    for v1_router in (
+        health_v1_router,
+        auth_v1_router,
+        donations_v1_router,
+        demands_v1_router,
+        jobs_v1_router,
+        platform_v1_router,
+    ):
+        app.include_router(v1_router, prefix=settings.API_V1_PREFIX)
+
     return app
 
 

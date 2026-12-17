@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from app.core.config import Settings
 from fastapi.testclient import TestClient
+
+from app.core.config import Settings
 
 
 def test_security_headers_present_on_api_responses(client: TestClient) -> None:
@@ -64,7 +65,5 @@ def test_production_settings_reject_wildcard_cors() -> None:
 
 
 def test_database_url_normalizes_postgres_schemes() -> None:
-    settings = Settings(
-        DATABASE_URL="postgres://user:pass@ep-cool.neon.tech/neondb?sslmode=require"
-    )
+    settings = Settings(DATABASE_URL="postgres://user:pass@ep-cool.neon.tech/neondb?sslmode=require")
     assert settings.sqlalchemy_database_url.startswith("postgresql+psycopg://")

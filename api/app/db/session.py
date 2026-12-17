@@ -6,11 +6,12 @@ from collections.abc import Generator
 from dataclasses import dataclass
 from typing import Any
 
-from app.core.config import Settings
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+
+from app.core.config import Settings
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,9 @@ def check_db_health(engine: Engine) -> DatabaseHealth:
             conn.execute(text("SELECT 1"))
             if dialect_name == "postgresql":
                 version_row = conn.execute(
-                    text("SELECT PostGIS_Version() WHERE EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis')")
+                    text(
+                        "SELECT PostGIS_Version() WHERE EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis')"
+                    )
                 ).scalar_one_or_none()
                 return DatabaseHealth(
                     connected=True,

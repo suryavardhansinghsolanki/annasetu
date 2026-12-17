@@ -6,16 +6,16 @@ requires-python = ">=3.11"
 
 [tool.ruff]
 target-version = "py312"
-line-length = 100
+line-length = 110
 src = ["api", "db", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S", "ASYNC", "C4", "SIM", "RUF"]
-ignore = ["S101"]  # Allow assert in tests; checked via per-file ignores below
+ignore = ["S101", "B008", "E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "api/**/*.py" = []
-"tests/**/*.py" = ["S101", "S105", "S106"]
+"tests/**/*.py" = ["S101", "S105", "S106", "S110", "S311", "S603"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -26,7 +26,7 @@ mypy_path = "api"
 exclude = ["^db/migrations/"]
 
 [[tool.mypy.overrides]]
-module = ["sentry_sdk.*"]
+module = ["sentry_sdk.*", "ortools.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

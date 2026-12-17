@@ -50,9 +50,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(status_code=exc.status_code, content=payload)
 
     @app.exception_handler(StarletteHTTPException)
-    async def handle_http_exception(
-        request: Request, exc: StarletteHTTPException
-    ) -> JSONResponse:
+    async def handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         code_map = {
             status.HTTP_400_BAD_REQUEST: "BAD_REQUEST",
             status.HTTP_401_UNAUTHORIZED: "UNAUTHORIZED",
@@ -75,9 +73,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(RequestValidationError)
-    async def handle_validation_error(
-        request: Request, exc: RequestValidationError
-    ) -> JSONResponse:
+    async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         safe_errors = [
             {
                 "loc": [str(part) for part in err.get("loc", ())],

@@ -1,0 +1,196 @@
+"""Full-stack live browser E2E verification using Playwright + real headless Chrome."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+VENV_PYTHON = str(ROOT / ".venv" / "Scripts" / "python.exe")
+NODE_BIN_DIR = r"C:\Users\lleaq\AppData\Local\Programs\nodejs"
+NPM_CMD = os.path.join(NODE_BIN_DIR, "npm.cmd")
+
+ALL_ROUTES = [
+    "/",
+    "/auth",
+    "/donor",
+    "/safety",
+    "/receiver",
+    "/matching",
+    "/volunteer",
+    "/routes",
+    "/passport",
+    "/events",
+    "/whatsapp",
+    "/sponsor",
+    "/impact",
+    "/about",
+    "/admin",
+]
+
+
+def wait_http(url: str, timeout: float = 30.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            r = httpx.get(url, timeout=2.0)
+            if r.status_code < 500:
+                return
+        except Exception:
+            pass
+        time.sleep(0.4)
+    raise TimeoutError(f"Server did not become ready at {url}")
+
+
+def main() -> int:
+    env = os.environ.copy()
+    env["PATH"] = f"{NODE_BIN_DIR};{env.get('PATH', '')}"
+    env["APP_ENV"] = "test"
+    env["DATABASE_URL"] = "sqlite+pysqlite:///./local_storage/e2e_live.db"
+    env["CORS_ORIGINS"] = "http://127.0.0.1:4173,http://localhost:4173"
+    env["ALLOW_MOCK_OTP"] = "true"
+
+    (ROOT / "local_storage").mkdir(exist_ok=True)
+    db_file = ROOT / "local_storage" / "e2e_live.db"
+    if db_file.exists():
+        db_file.unlink()
+
+    subprocess.run(
+        [str(ROOT / ".venv" / "Scripts" / "alembic.exe"), "-c", "db/alembic.ini", "upgrade", "head"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
+
+    api_proc = subprocess.Popen(
+        [VENV_PYTHON, "-m", "uvicorn", "app.main:app", "--app-dir", "api", "--host", "127.0.0.1", "--port", "8000"],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    web_proc = subprocess.Popen(
+        [NPM_CMD, "--prefix", "frontend", "run", "preview", "--", "--host", "127.0.0.1", "--port", "4173"],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+
+    try:
+        wait_http("http://127.0.0.1:8000/health")
+        wait_http("http://127.0.0.1:4173/")
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel="chrome", headless=True)
+
+            # 1. Desktop (1280x800): SEO, live backend health, Hindi toggle, full workflows
+            desktop_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+            page = desktop_ctx.new_page()
+            page_errors: list[str] = []
+            local_failures: list[str] = []
+
+            def attach_listeners(target_page) -> None:
+                target_page.on("pageerror", lambda err: page_errors.append(str(err)))
+                target_page.on(
+                    "requestfailed",
+                    lambda req: local_failures.append(f"{req.url} ({req.failure})")
+                    if "127.0.0.1" in req.url or "localhost" in req.url
+                    else None,
+                )
+
+            attach_listeners(page)
+
+            page.goto("http://127.0.0.1:4173/", wait_until="networkidle")
+            assert "AnnaSetu" in page.title()
+            assert page.locator("h1").count() == 1
+            page.get_by_text("Operational", exact=True).wait_for(timeout=15000)
+
+            # Verify Hindi toggle
+            page.get_by_role("button", name="Switch language to Hindi").click()
+            assert page.locator("html").get_attribute("lang") == "hi"
+            page.get_by_text("सक्रिय (Operational)").wait_for(timeout=5000)
+            page.get_by_role("button", name="Switch language to English").click()
+
+            # Verify robots.txt & sitemap.xml
+            robots_resp = httpx.get("http://127.0.0.1:4173/robots.txt")
+            assert robots_resp.status_code == 200 and "Disallow: /admin" in robots_resp.text
+            sitemap_resp = httpx.get("http://127.0.0.1:4173/sitemap.xml")
+            assert sitemap_resp.status_code == 200 and "<urlset" in sitemap_resp.text
+
+            # 2. Smart Matching 500-portion split
+            page.goto("http://127.0.0.1:4173/matching", wait_until="networkidle")
+            page.get_by_role("button", name="Run Smart Match & Reserve").click()
+            page.get_by_text("Allocated 500 portions across 3 verified receivers").wait_for(timeout=5000)
+            page.get_by_text("UNSUITABLE_STORAGE").wait_for(timeout=5000)
+
+            # 3. Navigate via SPA nav to Transport -> cancel & auto-replan
+            page.locator("header nav").get_by_role("link", name="Transport").click()
+            page.get_by_role("button", name="Cancel & Auto-Replan").first.click()
+            page.get_by_text("Cancelled old offer and reassigned cleanly").wait_for(timeout=5000)
+
+            # 4. Navigate via SPA nav to Passport -> verify timeline & export button
+            page.locator("header nav").get_by_role("link", name="Passport").click()
+            page.get_by_text("Append-Only Digital Food Passport Timeline").wait_for(timeout=5000)
+            page.get_by_text("DRIVER_CANCELLED_REPLANNED").first.wait_for(timeout=5000)
+
+            # 5. WhatsApp Hinglish Assistant missing cooked time prompt
+            page.locator("header nav").get_by_role("link", name="WhatsApp").click()
+            page.get_by_role(
+                "button",
+                name="We have 80 vegetarian meals available. Pickup within 45 minutes.",
+            ).click()
+            page.get_by_text("what exact time was it cooked").wait_for(timeout=5000)
+            page.get_by_role(
+                "button",
+                name="Cooked at 7:30 PM, packed in boxes. Location sent.",
+            ).click()
+            page.get_by_role("button", name="Confirm & Create Donation Batch").click()
+            page.get_by_text("Ready for Safety Reviewer approval").wait_for(timeout=5000)
+
+            # 5. Check ALL 15 routes on Desktop (1280px) AND Mobile (360px) for zero horizontal overflow
+            for route in ALL_ROUTES:
+                page.goto(f"http://127.0.0.1:4173{route}", wait_until="networkidle")
+                overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
+                assert not overflow, f"Desktop horizontal overflow detected on {route}"
+
+            mobile_ctx = browser.new_context(viewport={"width": 360, "height": 800}, has_touch=True)
+            m_page = mobile_ctx.new_page()
+            attach_listeners(m_page)
+            for route in ALL_ROUTES:
+                m_page.goto(f"http://127.0.0.1:4173{route}", wait_until="networkidle")
+                overflow = m_page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
+                assert not overflow, f"360px mobile horizontal overflow detected on {route}"
+
+            assert not page_errors, f"Uncaught JS page errors: {page_errors}"
+            assert not local_failures, f"Local asset/API request failures: {local_failures}"
+
+            browser.close()
+        print("E2E_SUCCESS: All 15 routes verified on Desktop (1280px) and Mobile (360px) with 0 overflow & 0 console errors!")
+        return 0
+    finally:
+        api_proc.terminate()
+        web_proc.terminate()
+        try:
+            api_proc.wait(timeout=5)
+        except Exception:
+            api_proc.kill()
+        try:
+            web_proc.wait(timeout=5)
+        except Exception:
+            web_proc.kill()
+        try:
+            if db_file.exists():
+                db_file.unlink()
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())

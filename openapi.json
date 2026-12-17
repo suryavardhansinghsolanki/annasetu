@@ -1,0 +1,2619 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AnnaSetu API",
+    "description": "Hyperlocal surplus food rescue & coordination API. This system does not detect bacteria or certify food quality. It flags risk and blocks incomplete or unsafe donations.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Root"
+        ],
+        "summary": "API service banner",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Root  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Root liveness & DB check",
+        "operationId": "root_health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Health check",
+        "operationId": "get_health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/otp/request": {
+      "post": {
+        "tags": [
+          "Auth & Organisations"
+        ],
+        "summary": "Request single-use login OTP",
+        "operationId": "request_otp_api_v1_auth_otp_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OTPRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Request Otp Api V1 Auth Otp Request Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/otp/verify": {
+      "post": {
+        "tags": [
+          "Auth & Organisations"
+        ],
+        "summary": "Verify single-use OTP and issue JWT",
+        "operationId": "verify_otp_api_v1_auth_otp_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OTPVerifyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Verify Otp Api V1 Auth Otp Verify Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "Auth & Organisations"
+        ],
+        "summary": "Current authenticated actor",
+        "operationId": "get_me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Me Api V1 Auth Me Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organisations": {
+      "get": {
+        "tags": [
+          "Auth & Organisations"
+        ],
+        "summary": "List organisations (scoped for non-admins)",
+        "operationId": "list_organisations_api_v1_organisations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response List Organisations Api V1 Organisations Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Auth & Organisations"
+        ],
+        "summary": "Register organisation (enters PENDING)",
+        "operationId": "create_organisation_api_v1_organisations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrganisationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Organisation Api V1 Organisations Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organisations/{org_id}/verify": {
+      "post": {
+        "tags": [
+          "Auth & Organisations"
+        ],
+        "summary": "Admin verifies or suspends an organisation",
+        "operationId": "verify_organisation_api_v1_organisations__org_id__verify_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOrganisationBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Verify Organisation Api V1 Organisations  Org Id  Verify Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donations": {
+      "get": {
+        "tags": [
+          "Donations & Safety"
+        ],
+        "summary": "List donations scoped by role/organisation",
+        "operationId": "list_donations_api_v1_donations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response List Donations Api V1 Donations Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Donations & Safety"
+        ],
+        "summary": "Create surplus donation and run safety screening",
+        "operationId": "create_donation_api_v1_donations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDonationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Donation Api V1 Donations Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/donations/evidence": {
+      "post": {
+        "tags": [
+          "Donations & Safety"
+        ],
+        "summary": "Upload private food photo evidence",
+        "operationId": "upload_evidence_api_v1_donations_evidence_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_evidence_api_v1_donations_evidence_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Upload Evidence Api V1 Donations Evidence Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/donations/evidence/{storage_key}": {
+      "get": {
+        "tags": [
+          "Donations & Safety"
+        ],
+        "summary": "Fetch private photo via short-lived signed URL",
+        "operationId": "get_signed_evidence_api_v1_donations_evidence__storage_key__get",
+        "parameters": [
+          {
+            "name": "storage_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Storage Key"
+            }
+          },
+          {
+            "name": "exp",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Exp"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sig"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donations/{donation_id}/review": {
+      "post": {
+        "tags": [
+          "Donations & Safety"
+        ],
+        "summary": "Safety reviewer approves, holds, or rejects batch",
+        "operationId": "review_donation_api_v1_donations__donation_id__review_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "donation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Donation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Review Donation Api V1 Donations  Donation Id  Review Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donations/{donation_id}/plan": {
+      "post": {
+        "tags": [
+          "Donations & Safety"
+        ],
+        "summary": "Atomically match, split, and reserve transport + funding",
+        "operationId": "plan_donation_api_v1_donations__donation_id__plan_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "donation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Donation Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Plan Donation Api V1 Donations  Donation Id  Plan Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donations/{donation_id}/recall": {
+      "post": {
+        "tags": [
+          "Donations & Safety"
+        ],
+        "summary": "Safety lead triggers recall and holds uncollected allocations",
+        "operationId": "recall_donation_api_v1_donations__donation_id__recall_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "donation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Donation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecallBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Recall Donation Api V1 Donations  Donation Id  Recall Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/donations/{donation_id}/checkpoints": {
+      "post": {
+        "tags": [
+          "Donations & Safety"
+        ],
+        "summary": "Record manual temperature checkpoint",
+        "operationId": "add_checkpoint_api_v1_donations__donation_id__checkpoints_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "donation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Donation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckpointBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Add Checkpoint Api V1 Donations  Donation Id  Checkpoints Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/demands": {
+      "get": {
+        "tags": [
+          "Demands & Receivers"
+        ],
+        "summary": "List receiver demands (scoped)",
+        "operationId": "list_demands_api_v1_demands_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response List Demands Api V1 Demands Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Demands & Receivers"
+        ],
+        "summary": "Post receiver capacity demand",
+        "operationId": "create_demand_api_v1_demands_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDemandBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Demand Api V1 Demands Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/demands/{demand_id}/fridge-stock": {
+      "patch": {
+        "tags": [
+          "Demands & Receivers"
+        ],
+        "summary": "Update community fridge stock note",
+        "operationId": "update_fridge_stock_api_v1_demands__demand_id__fridge_stock_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "demand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Demand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FridgeStockBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Fridge Stock Api V1 Demands  Demand Id  Fridge Stock Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocations/{allocation_id}/recall-ack": {
+      "post": {
+        "tags": [
+          "Demands & Receivers"
+        ],
+        "summary": "Receiver acknowledges batch recall",
+        "operationId": "acknowledge_recall_api_v1_allocations__allocation_id__recall_ack_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "allocation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Allocation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Acknowledge Recall Api V1 Allocations  Allocation Id  Recall Ack Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/accept": {
+      "post": {
+        "tags": [
+          "Transport, Handover & Routing"
+        ],
+        "summary": "Driver accepts transport job offer",
+        "operationId": "accept_job_api_v1_jobs__job_id__accept_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Accept Job Api V1 Jobs  Job Id  Accept Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/cancel": {
+      "post": {
+        "tags": [
+          "Transport, Handover & Routing"
+        ],
+        "summary": "Driver/admin cancels job, releases reservation, and replans",
+        "operationId": "cancel_job_api_v1_jobs__job_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelJobBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancel Job Api V1 Jobs  Job Id  Cancel Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/pickup": {
+      "post": {
+        "tags": [
+          "Transport, Handover & Routing"
+        ],
+        "summary": "Verify single-use pickup OTP",
+        "operationId": "pickup_job_api_v1_jobs__job_id__pickup_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupHandoverBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Pickup Job Api V1 Jobs  Job Id  Pickup Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/deliver": {
+      "post": {
+        "tags": [
+          "Transport, Handover & Routing"
+        ],
+        "summary": "Verify single-use delivery QR and actual received quantity",
+        "operationId": "deliver_job_api_v1_jobs__job_id__deliver_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliverHandoverBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Deliver Job Api V1 Jobs  Job Id  Deliver Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/payout/approve": {
+      "post": {
+        "tags": [
+          "Transport, Handover & Routing"
+        ],
+        "summary": "Admin settles verified job payout once (drivers blocked)",
+        "operationId": "approve_payout_api_v1_jobs__job_id__payout_approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayoutApproveBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Approve Payout Api V1 Jobs  Job Id  Payout Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/routes/optimise": {
+      "post": {
+        "tags": [
+          "Transport, Handover & Routing"
+        ],
+        "summary": "Optimise multi-pickup multi-drop route with OR-Tools",
+        "operationId": "optimise_route_api_v1_routes_optimise_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptimiseRouteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Optimise Route Api V1 Routes Optimise Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/events": {
+      "post": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Schedule Wedding/Event surplus alert",
+        "operationId": "create_event_api_v1_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEventBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Event Api V1 Events Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/whatsapp/webhook": {
+      "get": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Meta WhatsApp webhook verification challenge",
+        "operationId": "verify_whatsapp_webhook_api_v1_whatsapp_webhook_get",
+        "parameters": [
+          {
+            "name": "hub.mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Hub.Mode"
+            }
+          },
+          {
+            "name": "hub.verify_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Hub.Verify Token"
+            }
+          },
+          {
+            "name": "hub.challenge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Hub.Challenge"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Receive WhatsApp food rescue message",
+        "operationId": "whatsapp_webhook_api_v1_whatsapp_webhook_post",
+        "parameters": [
+          {
+            "name": "X-Hub-Signature-256",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Hub-Signature-256"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Whatsapp Webhook Api V1 Whatsapp Webhook Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/funds": {
+      "get": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "List simulated sponsor funds",
+        "operationId": "list_funds_api_v1_funds_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Funds Api V1 Funds Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/funds/pledge": {
+      "post": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Add simulated sponsor pledge",
+        "operationId": "add_pledge_api_v1_funds_pledge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PledgeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Add Pledge Api V1 Funds Pledge Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/passport/{donation_id}": {
+      "get": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Get scoped Digital Food Passport",
+        "operationId": "get_passport_api_v1_passport__donation_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "donation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Donation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Passport Api V1 Passport  Donation Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard": {
+      "get": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Admin/Coordinator operational dashboard",
+        "operationId": "get_dashboard_api_v1_dashboard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Dashboard Api V1 Dashboard Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/impact/public": {
+      "get": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Public aggregate impact metrics (PII redacted)",
+        "operationId": "get_public_impact_api_v1_impact_public_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Public Impact Api V1 Impact Public Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rules": {
+      "get": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Get active pilot safety rules & matching weights",
+        "operationId": "get_admin_rules_api_v1_admin_rules_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Admin Rules Api V1 Admin Rules Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Update safety rules & matching weights (admin only)",
+        "operationId": "update_admin_rules_api_v1_admin_rules_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRulesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Update Admin Rules Api V1 Admin Rules Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "View append-only audit log",
+        "operationId": "get_audit_log_api_v1_admin_audit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response Get Audit Log Api V1 Admin Audit Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/jobs/run-expiry-sweep": {
+      "post": {
+        "tags": [
+          "Events, WhatsApp, Funding, Passport & Impact"
+        ],
+        "summary": "Expire overdue batches and job offers idempotently",
+        "operationId": "run_expiry_sweep_api_v1_jobs_run_expiry_sweep_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object",
+                  "title": "Response Run Expiry Sweep Api V1 Jobs Run Expiry Sweep Post"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_upload_evidence_api_v1_donations_evidence_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_evidence_api_v1_donations_evidence_post"
+      },
+      "CancelJobBody": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 2,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "CancelJobBody"
+      },
+      "CheckpointBody": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "pattern": "^(PICKUP|TRANSIT|DELIVERY)$",
+            "title": "Stage"
+          },
+          "measured_celsius": {
+            "type": "number",
+            "title": "Measured Celsius"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage",
+          "measured_celsius"
+        ],
+        "title": "CheckpointBody"
+      },
+      "CreateDemandBody": {
+        "properties": {
+          "is_community_fridge": {
+            "type": "boolean",
+            "title": "Is Community Fridge",
+            "default": false
+          },
+          "accepted_dietary": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Accepted Dietary"
+          },
+          "excluded_allergens": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Allergens"
+          },
+          "storage_capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Storage Capabilities"
+          },
+          "required_portions": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Required Portions"
+          },
+          "open_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Open Until"
+          },
+          "urgency": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Urgency",
+            "default": 0.85
+          }
+        },
+        "type": "object",
+        "required": [
+          "required_portions",
+          "open_until"
+        ],
+        "title": "CreateDemandBody"
+      },
+      "CreateDonationBody": {
+        "properties": {
+          "food_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Food Name"
+          },
+          "category": {
+            "type": "string",
+            "pattern": "^(COOKED_STAPLES|HIGH_RISK_COOKED|BAKERY_DRY|PACKAGED_SEALED)$",
+            "title": "Category"
+          },
+          "dietary": {
+            "type": "string",
+            "pattern": "^(VEG|NON_VEG)$",
+            "title": "Dietary"
+          },
+          "total_portions": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Total Portions"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Unit",
+            "default": "portions"
+          },
+          "prep_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Prep At"
+          },
+          "declared_use_by": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Declared Use By"
+          },
+          "pickup_window_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Pickup Window End"
+          },
+          "storage_class": {
+            "type": "string",
+            "pattern": "^(HOT_HELD|CHILLED|AMBIENT|FROZEN)$",
+            "title": "Storage Class"
+          },
+          "handling_history": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Handling History",
+            "default": ""
+          },
+          "already_served": {
+            "type": "boolean",
+            "title": "Already Served",
+            "default": false
+          },
+          "allergens_declared": {
+            "type": "boolean",
+            "title": "Allergens Declared",
+            "default": true
+          },
+          "allergens_list": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allergens List"
+          },
+          "temperature_celsius": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Celsius"
+          },
+          "photo_storage_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Storage Key"
+          },
+          "photo_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Hash"
+          },
+          "donor_declaration": {
+            "type": "boolean",
+            "title": "Donor Declaration",
+            "default": true
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          }
+        },
+        "type": "object",
+        "required": [
+          "food_name",
+          "category",
+          "dietary",
+          "total_portions",
+          "prep_at",
+          "declared_use_by",
+          "pickup_window_end",
+          "storage_class"
+        ],
+        "title": "CreateDonationBody"
+      },
+      "CreateEventBody": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title"
+          },
+          "venue_label": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 3,
+            "title": "Venue Label"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat",
+            "default": 26.8691
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng",
+            "default": 75.7963
+          },
+          "food_ready_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Food Ready At"
+          },
+          "guest_count": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Guest Count"
+          },
+          "est_surplus_min": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Est Surplus Min"
+          },
+          "est_surplus_max": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Est Surplus Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "venue_label",
+          "food_ready_at",
+          "guest_count",
+          "est_surplus_min",
+          "est_surplus_max"
+        ],
+        "title": "CreateEventBody"
+      },
+      "CreateOrganisationBody": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "pattern": "^(donor|receiver|volunteer|sponsor)$",
+            "title": "Role"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 3,
+            "title": "Address"
+          },
+          "license_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Ref"
+          },
+          "contact_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Contact Name"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat",
+            "default": 26.9124
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng",
+            "default": 75.7873
+          },
+          "storage_capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Storage Capabilities"
+          },
+          "dietary_supported": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dietary Supported"
+          },
+          "is_synthetic": {
+            "type": "boolean",
+            "title": "Is Synthetic",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "address",
+          "contact_name"
+        ],
+        "title": "CreateOrganisationBody"
+      },
+      "DatabaseStatusPayload": {
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          },
+          "dialect": {
+            "type": "string",
+            "title": "Dialect"
+          },
+          "postgis_enabled": {
+            "type": "boolean",
+            "title": "Postgis Enabled"
+          },
+          "postgis_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postgis Version"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connected",
+          "dialect",
+          "postgis_enabled"
+        ],
+        "title": "DatabaseStatusPayload"
+      },
+      "DeliverHandoverBody": {
+        "properties": {
+          "qr_token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 4,
+            "title": "Qr Token"
+          },
+          "received_qty": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Received Qty"
+          },
+          "residual_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 240
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residual Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "qr_token",
+          "received_qty"
+        ],
+        "title": "DeliverHandoverBody"
+      },
+      "FridgeStockBody": {
+        "properties": {
+          "stock_note": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 2,
+            "title": "Stock Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stock_note"
+        ],
+        "title": "FridgeStockBody"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "server_time_utc": {
+            "type": "string",
+            "title": "Server Time Utc"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseStatusPayload"
+          },
+          "safety_disclaimer": {
+            "type": "string",
+            "title": "Safety Disclaimer"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "version",
+          "environment",
+          "server_time_utc",
+          "database",
+          "safety_disclaimer",
+          "request_id"
+        ],
+        "title": "HealthResponse"
+      },
+      "OTPRequestBody": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Identifier"
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Full Name",
+            "default": "AnnaSetu User"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier"
+        ],
+        "title": "OTPRequestBody"
+      },
+      "OTPVerifyBody": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Identifier"
+          },
+          "otp_code": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 4,
+            "title": "Otp Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier",
+          "otp_code"
+        ],
+        "title": "OTPVerifyBody"
+      },
+      "OptimiseRouteBody": {
+        "properties": {
+          "start_lat": {
+            "type": "number",
+            "title": "Start Lat",
+            "default": 26.9124
+          },
+          "start_lng": {
+            "type": "number",
+            "title": "Start Lng",
+            "default": 75.7873
+          },
+          "vehicle_capacity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Vehicle Capacity",
+            "default": 200
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/RouteTaskInput"
+            },
+            "type": "array",
+            "title": "Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tasks"
+        ],
+        "title": "OptimiseRouteBody"
+      },
+      "PayoutApproveBody": {
+        "properties": {
+          "payment_ref": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Payment Ref"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment_ref"
+        ],
+        "title": "PayoutApproveBody"
+      },
+      "PickupHandoverBody": {
+        "properties": {
+          "otp_code": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 4,
+            "title": "Otp Code"
+          },
+          "actual_qty": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Actual Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "otp_code",
+          "actual_qty"
+        ],
+        "title": "PickupHandoverBody"
+      },
+      "PledgeBody": {
+        "properties": {
+          "fund_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Fund Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Paise"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Note",
+            "default": "Simulated pledge"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fund_id",
+          "amount_paise"
+        ],
+        "title": "PledgeBody"
+      },
+      "RecallBody": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RecallBody"
+      },
+      "ReviewBody": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "pattern": "^(APPROVE|REJECT|HOLD)$",
+            "title": "Decision"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "ReviewBody"
+      },
+      "RouteTaskInput": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          },
+          "dietary": {
+            "type": "string",
+            "pattern": "^(VEG|NON_VEG)$",
+            "title": "Dietary"
+          },
+          "portions": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Portions"
+          },
+          "pickup_lat": {
+            "type": "number",
+            "title": "Pickup Lat"
+          },
+          "pickup_lng": {
+            "type": "number",
+            "title": "Pickup Lng"
+          },
+          "pickup_label": {
+            "type": "string",
+            "title": "Pickup Label"
+          },
+          "drop_lat": {
+            "type": "number",
+            "title": "Drop Lat"
+          },
+          "drop_lng": {
+            "type": "number",
+            "title": "Drop Lng"
+          },
+          "drop_label": {
+            "type": "string",
+            "title": "Drop Label"
+          },
+          "expiry_minutes_from_now": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Expiry Minutes From Now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "dietary",
+          "portions",
+          "pickup_lat",
+          "pickup_lng",
+          "pickup_label",
+          "drop_lat",
+          "drop_lng",
+          "drop_label",
+          "expiry_minutes_from_now"
+        ],
+        "title": "RouteTaskInput"
+      },
+      "UpdateRulesBody": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Version"
+          },
+          "rules_json": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Rules Json"
+          },
+          "weights_json": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Weights Json"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "rules_json",
+          "weights_json"
+        ],
+        "title": "UpdateRulesBody"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerifyOrganisationBody": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "pattern": "^(VERIFIED|SUSPENDED)$",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "VerifyOrganisationBody"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
