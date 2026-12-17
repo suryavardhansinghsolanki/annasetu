@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertOctagon, Refrigerator, Utensils } from "lucide-react";
+import { PackageCheck, AlertOctagon, Refrigerator, Utensils } from "lucide-react";
+import {
+  Card,
+  Table,
+  Button,
+  Confirm,
+  Toast,
+  Stat,
+  EmptyState,
+  Skeleton,
+  Chart,
+} from "../components/ui";
 import { SeoHead } from "../components/SeoHead";
 import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
@@ -20,6 +31,7 @@ import type { DietaryType, StorageClass } from "../types/annasetu";
 
 export function ReceiverDashboardPage() {
   const {
+    locale,
     activeRole,
     activeOrgId,
     demands,
@@ -36,13 +48,19 @@ export function ReceiverDashboardPage() {
   const [qrInputs, setQrInputs] = useState<Record<string, string>>({});
   const [qtyInputs, setQtyInputs] = useState<Record<string, string>>({});
 
+  const [loading, setLoading] = useState(true),
+    [failed, setFailed] = useState(false);
   const loadReceiverLive = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
     try {
       const [dList, aList] = await Promise.all([fetchServerDemands(), fetchServerAllocations()]);
       setServerDemands(dList);
       setServerAllocations(aList);
     } catch {
-      // Optional offline fallback
+      setFailed(true);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -120,6 +138,33 @@ export function ReceiverDashboardPage() {
     setReceiverName("");
   };
 
+  const [pending, setPending] = useState(false);
+  const requests = [
+    ...serverDemands.map((d) => ({
+      id: d.id,
+      name: d.receiver_name,
+      source: "Server",
+      required: d.required_portions,
+      remaining: d.remaining_portions,
+      storage: d.storage_capabilities,
+      accepted: d.accepted_dietary,
+      fridge: d.is_community_fridge,
+      note: d.fridge_stock_note,
+    })),
+    ...scopedDemands.map((d) => ({
+      id: d.id,
+      name: d.receiverName,
+      source: "Local",
+      required: d.requiredPortions,
+      remaining: d.remainingPortions,
+      storage: d.storageCapabilities,
+      accepted: d.acceptedDietary,
+      fridge: d.isCommunityFridge,
+      note: d.fridgeStockNote,
+    })),
+  ];
+  const hi = locale === "hi";
+  const active = requests.filter((d) => d.remaining > 0);
   return (
     <>
       <SeoHead
@@ -129,16 +174,69 @@ export function ReceiverDashboardPage() {
         indexable={false}
       />
 
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div className="stack">
+        <div className="page-head">
+          <h1>{hi ? "भोजन अनुरोध" : "Meal requests"}</h1>
+          <p>
+            {hi
+              ? "अपनी ज़रूरत और भंडारण क्षमता साझा करें।"
+              : "Tell donors what you can store and how many meals you need."}
+          </p>
+        </div>
+        {failed && (
+          <Toast tone="warning">
+            Could not refresh server data. Local records are shown below.{" "}
+            <button className="underline" onClick={() => void loadReceiverLive()}>
+              Retry
+            </button>
+          </Toast>
+        )}
+        {loading ? (
+          <Skeleton />
+        ) : (
+          <div className="stats">
+            <Stat
+              label={hi ? "बाकी थालियाँ" : "Portions needed"}
+              value={active.reduce((n, d) => n + d.remaining, 0)}
+              icon={Utensils}
+            />
+            <Stat
+              label={hi ? "आवंटन" : "Allocations"}
+              value={scopedAllocations.length + serverAllocations.length}
+              icon={PackageCheck}
+              tone="warning"
+            />
+            <Stat
+              label={hi ? "सामुदायिक फ्रिज" : "Community fridges"}
+              value={requests.filter((d) => d.fridge).length}
+              icon={Refrigerator}
+              tone="info"
+            />
+          </div>
+        )}
+        {msg && (
+          <Toast
+            tone={/Blocked|failed|invalid|error|expired/i.test(msg) ? "danger" : "success"}
+            onClose={() => setMsg(null)}
+          >
+            {msg}
+          </Toast>
+        )}
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <Card className="stack">
             <div className="flex items-center gap-2">
-              <Utensils className="h-5 w-5 text-brand-800" aria-hidden="true" />
-              <h1 className="text-lg font-bold text-stone-950">Post Receiver / Shelter Demand</h1>
+              <Utensils className="h-5 w-5 color-success" aria-hidden="true" />
+              <h2>Post Receiver / Shelter Demand</h2>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-              <label className="block text-xs font-semibold text-stone-700">
+            <form
+              onSubmit={(e) => {
+                setPending(true);
+                void handleSubmit(e).finally(() => setPending(false));
+              }}
+              className="stack-sm"
+            >
+              <label className="block text-xs font-semibold">
                 Shelter / NGO / Community Fridge Name *
                 <input
                   type="text"
@@ -146,12 +244,12 @@ export function ReceiverDashboardPage() {
                   value={receiverName}
                   onChange={(e) => setReceiverName(e.target.value)}
                   placeholder="e.g. Jaipur Bal Ashram"
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                 />
               </label>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Meals / Portions Needed *
                   <input
                     type="number"
@@ -159,23 +257,23 @@ export function ReceiverDashboardPage() {
                     max={2000}
                     value={requiredPortions}
                     onChange={(e) => setRequiredPortions(Number(e.target.value))}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
 
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Excluded Allergens
                   <input
                     type="text"
                     value={excludedAllergens}
                     onChange={(e) => setExcludedAllergens(e.target.value)}
                     placeholder="e.g. peanuts, shellfish"
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
               </div>
 
-              <div className="flex flex-wrap gap-3 text-xs font-semibold text-stone-800">
+              <div className="flex flex-wrap gap-3 text-xs font-semibold">
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
@@ -198,63 +296,54 @@ export function ReceiverDashboardPage() {
               </div>
 
               <div>
-                <span className="block text-xs font-semibold text-stone-700">Storage Available</span>
+                <span className="block text-xs font-semibold">Storage Available</span>
                 <div className="mt-1 flex flex-wrap gap-2">
                   {(["HOT_HELD", "CHILLED", "AMBIENT"] as const).map((sc) => (
                     <button
                       key={sc}
+                      aria-pressed={storageCaps.includes(sc)}
                       type="button"
                       onClick={() =>
                         setStorageCaps((prev) =>
-                          prev.includes(sc) ? prev.filter((x) => x !== sc) : [...prev, sc]
+                          prev.includes(sc) ? prev.filter((x) => x !== sc) : [...prev, sc],
                         )
                       }
                       className={`min-h-[38px] rounded-lg border px-3 text-xs font-semibold ${
-                        storageCaps.includes(sc)
-                          ? "border-brand-700 bg-brand-50 text-brand-900"
-                          : "border-stone-300 bg-white text-stone-700"
+                        storageCaps.includes(sc) ? "border-soft success" : "border-soft paper"
                       }`}
                     >
-                      {sc}
+                      {sc.replace("_", " ").toLowerCase()}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <button
-                type="submit"
-                className="min-h-[44px] w-full rounded-xl bg-brand-800 px-4 text-sm font-bold text-white hover:bg-brand-900"
-              >
-                Open Receiver Demand
-              </button>
+              <Button type="submit" busy={pending}>
+                {hi ? "अनुरोध दर्ज करें" : "Request meals"}
+              </Button>
             </form>
+          </Card>
 
-            {msg && (
-              <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
-                {msg}
-              </p>
-            )}
-          </section>
-
-          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-3">
-            <h2 className="text-lg font-bold text-stone-950">
-              Incoming Allocations &amp; Delivery Confirmation
-            </h2>
+          <Card className="stack">
+            <h2>Incoming deliveries</h2>
             {serverAllocations.length === 0 && scopedAllocations.length === 0 ? (
-              <p className="rounded-xl bg-stone-50 p-4 text-xs text-stone-600">
-                No allocations assigned for your receiver organisation yet.
-              </p>
+              <EmptyState title="No deliveries assigned">
+                Keep your demand and storage details up to date. Matched donations will appear here.
+              </EmptyState>
             ) : (
               <div className="space-y-3">
                 {serverAllocations.map((sa) => (
-                  <div key={sa.id} className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 text-xs space-y-2">
+                  <div
+                    key={sa.id}
+                    className="rounded-xl border border-soft tint-success p-3 text-xs space-y-2"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-stone-900">
+                      <strong>
                         {sa.batch_code} · {sa.food_name} ({sa.receiver_name})
                       </strong>
                       <StatusPill status={sa.status as "RESERVED"} />
                     </div>
-                    <p className="text-stone-700">
+                    <p>
                       Allocated: <strong>{sa.allocated_portions}</strong> · Delivered:{" "}
                       <strong>{sa.delivered_portions}</strong> · Score: {sa.score.toFixed(2)}
                     </p>
@@ -267,25 +356,35 @@ export function ReceiverDashboardPage() {
                               await acceptServerAllocation(sa.id);
                               setMsg(`Accepted ${sa.allocated_portions} portions.`);
                               await loadReceiverLive();
-                            })();
+                            })().catch((err) =>
+                              setMsg(
+                                err instanceof Error ? err.message : "Could not complete the action.",
+                              ),
+                            );
                           }}
-                          className="min-h-[36px] rounded-lg bg-brand-800 px-3 text-xs font-bold text-white"
+                          className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                         >
                           Accept Allocation
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
+                        <Confirm
+                          variant="danger"
+                          title="Release allocation?"
+                          detail="These portions will be available to other receivers."
+
+                          onConfirm={() => {
                             void (async () => {
                               await declineServerAllocation(sa.id);
                               setMsg("Declined allocation & released portions back to pool.");
                               await loadReceiverLive();
-                            })();
+                            })().catch((err) =>
+                              setMsg(
+                                err instanceof Error ? err.message : "Could not complete the action.",
+                              ),
+                            );
                           }}
-                          className="min-h-[36px] rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-bold text-red-900"
                         >
                           Decline &amp; Release
-                        </button>
+                        </Confirm>
                       </div>
                     )}
                     {sa.job_id && ["ACCEPTED", "ASSIGNED", "PICKED_UP"].includes(sa.status) && (
@@ -294,16 +393,18 @@ export function ReceiverDashboardPage() {
                           type="text"
                           value={qrInputs[sa.id] ?? ""}
                           onChange={(e) => setQrInputs((p) => ({ ...p, [sa.id]: e.target.value }))}
-                          placeholder="Delivery QR token..."
-                          className="min-h-[36px] flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs"
+                          aria-label="Delivery QR token"
+                          placeholder="Delivery QR token"
+                          className="min-h-[36px] flex-1 rounded-lg border border-soft paper px-2 text-xs"
                         />
                         <input
                           type="number"
                           min={0}
+                          aria-label="Portions received"
                           max={sa.allocated_portions}
                           value={qtyInputs[sa.id] ?? String(sa.allocated_portions)}
                           onChange={(e) => setQtyInputs((p) => ({ ...p, [sa.id]: e.target.value }))}
-                          className="min-h-[36px] w-20 rounded-lg border border-stone-300 bg-white px-2 text-xs"
+                          className="min-h-[36px] w-20 rounded-lg border border-soft paper px-2 text-xs"
                         />
                         <button
                           type="button"
@@ -313,16 +414,22 @@ export function ReceiverDashboardPage() {
                                 await deliverServerJob(
                                   sa.job_id!,
                                   qrInputs[sa.id] ?? "",
-                                  Number(qtyInputs[sa.id] ?? sa.allocated_portions)
+                                  Number(qtyInputs[sa.id] ?? sa.allocated_portions),
                                 );
                                 setMsg("Delivery QR confirmed on server.");
                                 await loadReceiverLive();
                               } catch (err) {
-                                setMsg(err instanceof Error ? err.message : "Delivery verification failed.");
+                                setMsg(
+                                  err instanceof Error ? err.message : "Delivery verification failed.",
+                                );
                               }
-                            })();
+                            })().catch((err) =>
+                              setMsg(
+                                err instanceof Error ? err.message : "Could not complete the action.",
+                              ),
+                            );
                           }}
-                          className="min-h-[36px] rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white"
+                          className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                         >
                           Confirm Delivery QR
                         </button>
@@ -336,9 +443,13 @@ export function ReceiverDashboardPage() {
                             await acknowledgeServerRecall(sa.id);
                             setMsg("Recall acknowledged on server.");
                             await loadReceiverLive();
-                          })();
+                          })().catch((err) =>
+                            setMsg(
+                              err instanceof Error ? err.message : "Could not complete the action.",
+                            ),
+                          );
                         }}
-                        className="min-h-[36px] rounded-lg bg-red-700 px-3 text-xs font-bold text-white"
+                        className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                       >
                         Acknowledge Recall
                       </button>
@@ -346,12 +457,12 @@ export function ReceiverDashboardPage() {
                   </div>
                 ))}
                 {scopedAllocations.map((a) => (
-                  <div key={a.id} className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs space-y-2">
+                  <div key={a.id} className="rounded-xl border border-soft tint p-3 text-xs space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-stone-900">{a.receiverName}</strong>
+                      <strong>{a.receiverName}</strong>
                       <StatusPill status={a.status} />
                     </div>
-                    <p className="text-stone-700">
+                    <p>
                       Allocated: <strong>{a.allocatedPortions}</strong> · Delivered:{" "}
                       <strong>{a.deliveredPortions}</strong> · Score: {a.score}
                     </p>
@@ -359,33 +470,41 @@ export function ReceiverDashboardPage() {
                       <div className="flex flex-wrap gap-2 pt-1">
                         <button
                           type="button"
-                          onClick={() => acceptAllocation(a.id)}
-                          className="min-h-[36px] rounded-lg bg-brand-800 px-3 text-xs font-bold text-white"
+                          onClick={() => {
+                            acceptAllocation(a.id);
+                            setMsg("Allocation accepted.");
+                          }}
+                          className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                         >
                           Accept Allocation
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => declineAllocation(a.id, "Capacity full / declined")}
-                          className="min-h-[36px] rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-bold text-red-900"
+                        <Confirm
+                          variant="danger"
+                          title="Release allocation?"
+                          detail="These portions will be available to other receivers."
+
+                          onConfirm={() => {
+                            declineAllocation(a.id, "Capacity full / declined");
+                            setMsg("Allocation released.");
+                          }}
                         >
                           Decline &amp; Release
-                        </button>
+                        </Confirm>
                       </div>
                     )}
                     {a.status === "HELD" && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-50 p-2.5 text-red-900">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-soft tint-danger p-2.5 color-danger">
                         <span className="flex items-center gap-1.5 font-bold">
                           <AlertOctagon className="h-4 w-4" aria-hidden="true" />
                           RECALLED / HELD — Halt distribution!
                         </span>
                         {a.recallAcknowledged ? (
-                          <span className="font-bold text-emerald-800">Acknowledged</span>
+                          <span className="font-bold color-success">Acknowledged</span>
                         ) : (
                           <button
                             type="button"
                             onClick={() => acknowledgeRecall(a.id)}
-                            className="min-h-[36px] rounded-lg bg-red-700 px-3 text-xs font-bold text-white"
+                            className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                           >
                             Acknowledge Recall
                           </button>
@@ -396,98 +515,82 @@ export function ReceiverDashboardPage() {
                 ))}
               </div>
             )}
-          </section>
+            <Chart
+              title="Portions by source"
+              entries={["Server", "Local"].map((s) => [
+                s,
+                requests.filter((d) => d.source === s).reduce((n, d) => n + d.remaining, 0),
+              ])}
+            />
+          </Card>
         </div>
 
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-bold text-stone-950">Own Receiver Demands &amp; Community Fridges</h2>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {serverDemands.map((sd) => (
-              <div key={sd.id} className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 text-xs space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <strong className="text-stone-900">{sd.receiver_name}</strong>
-                  <span className="rounded-full bg-white px-2 py-0.5 font-bold text-stone-800 border border-stone-200">
-                    {sd.remaining_portions}/{sd.required_portions}
-                  </span>
-                </div>
-                <p className="text-stone-600">
-                  Dietary: {sd.accepted_dietary.join("/")} · Storage: {sd.storage_capabilities.join(", ")}
-                </p>
-                {sd.is_community_fridge && (
-                  <div className="space-y-1.5 border-t border-stone-200 pt-2">
-                    <p className="font-semibold text-brand-900">Fridge Stock: {sd.fridge_stock_note ?? "Empty"}</p>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={fridgeNotes[sd.id] ?? ""}
-                        onChange={(e) => setFridgeNotes((p) => ({ ...p, [sd.id]: e.target.value }))}
-                        placeholder="Update fridge stock..."
-                        className="min-h-[36px] flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const txt = fridgeNotes[sd.id]?.trim();
-                          if (txt) {
-                            void (async () => {
-                              await updateServerFridgeStock(sd.id, txt);
-                              setMsg("Updated community fridge stock on server.");
+        <Card className="stack">
+          <h2>Requests & fridge stock</h2>
+          <Table
+            title="requests"
+            rows={requests}
+            empty="Create a meal request to track it here."
+            filter={(d) => (d.remaining ? "Open" : "Filled")}
+            columns={[
+              {
+                label: "Receiver",
+                value: (d) => d.name,
+                render: (d) => (
+                  <>
+                    <strong>{d.name}</strong>
+                    <p className="muted">{d.source}</p>
+                  </>
+                ),
+              },
+              {
+                label: "Remaining",
+                value: (d) => d.remaining,
+                render: (d) => d.remaining + " of " + d.required,
+              },
+              {
+                label: "Diet & storage",
+                value: (d) => d.accepted.join("/") + " · " + d.storage.join(", ").replaceAll("_", " "),
+              },
+              {
+                label: "Stock",
+                value: (d) => d.note || "",
+                render: (d) =>
+                  d.fridge ? (
+                    <div className="stack-sm">
+                      <p>{d.note || "Empty fridge"}</p>
+                      <label className="field">
+                        Stock note
+                        <input
+                          value={fridgeNotes[d.id] ?? ""}
+                          onChange={(e) => setFridgeNotes((p) => ({ ...p, [d.id]: e.target.value }))}
+                        />
+                      </label>
+                      <Button
+                        disabled={!fridgeNotes[d.id]?.trim()}
+                        onClick={async () => {
+                          const note = fridgeNotes[d.id].trim();
+                          try {
+                            if (d.source === "Server") {
+                              await updateServerFridgeStock(d.id, note);
                               await loadReceiverLive();
-                            })();
+                            } else updateFridgeStock(d.id, note);
+                            setMsg("Fridge stock updated.");
+                          } catch (err) {
+                            setMsg(err instanceof Error ? err.message : "Unable to update stock.");
                           }
                         }}
-                        className="min-h-[36px] rounded-lg bg-brand-800 px-2.5 text-xs font-bold text-white"
                       >
                         Save
-                      </button>
+                      </Button>
                     </div>
-                  </div>
-                )}
-              </div>
-            ))}
-            {scopedDemands.map((d) => (
-              <div key={d.id} className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <strong className="text-stone-900">{d.receiverName}</strong>
-                  <span className="rounded-full bg-white px-2 py-0.5 font-bold text-stone-800 border border-stone-200">
-                    {d.remainingPortions}/{d.requiredPortions}
-                  </span>
-                </div>
-                <p className="text-stone-600">
-                  Dietary: {d.acceptedDietary.join("/")} · Storage: {d.storageCapabilities.join(", ")}
-                </p>
-                {d.isCommunityFridge && (
-                  <div className="space-y-1.5 border-t border-stone-200 pt-2">
-                    <p className="flex items-center gap-1 font-semibold text-brand-900">
-                      <Refrigerator className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Fridge Stock: {d.fridgeStockNote ?? "Empty"}</span>
-                    </p>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={fridgeNotes[d.id] ?? ""}
-                        onChange={(e) => setFridgeNotes((p) => ({ ...p, [d.id]: e.target.value }))}
-                        placeholder="Update fridge stock..."
-                        className="min-h-[36px] flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (fridgeNotes[d.id]?.trim()) {
-                            updateFridgeStock(d.id, fridgeNotes[d.id].trim());
-                          }
-                        }}
-                        className="min-h-[36px] rounded-lg bg-brand-800 px-2.5 text-xs font-bold text-white"
-                      >
-                        Save
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
+                  ) : (
+                    "—"
+                  ),
+              },
+            ]}
+          />
+        </Card>
       </div>
     </>
   );
