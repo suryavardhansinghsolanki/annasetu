@@ -42,11 +42,11 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = Field(default=5, ge=1, le=20)
     DB_MAX_OVERFLOW: int = Field(default=5, ge=0, le=20)
 
-    JWT_SECRET_KEY: str = "CHANGE_ME_LOCAL_DEV_ONLY_MIN_32_CHARS_RANDOM_SECRET"
+    JWT_SECRET_KEY: str = "CHANGE_ME_LOCAL_DEV_ONLY_MIN_32_CHARS_RANDOM_SECRET"  # noqa: S105
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TTL_MINUTES: int = Field(default=30, ge=5, le=120)
     JWT_REFRESH_TTL_DAYS: int = Field(default=7, ge=1, le=30)
-    TOKEN_PEPPER: str = "CHANGE_ME_RANDOM_PEPPER_FOR_OTP_AND_QR_HASHING"
+    TOKEN_PEPPER: str = "CHANGE_ME_RANDOM_PEPPER_FOR_OTP_AND_QR_HASHING"  # noqa: S105
 
     EMAIL_PROVIDER: Literal["resend", "mock"] = "mock"
     RESEND_API_KEY: str = ""
@@ -95,9 +95,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_security(self) -> Settings:
         if self.APP_ENV == "production":
-            if len(self.JWT_SECRET_KEY) < 32 or self.JWT_SECRET_KEY.startswith(
-                _WEAK_SECRET_PREFIXES
-            ):
+            if len(self.JWT_SECRET_KEY) < 32 or self.JWT_SECRET_KEY.startswith(_WEAK_SECRET_PREFIXES):
                 raise ValueError(
                     "JWT_SECRET_KEY must be at least 32 characters and non-placeholder in production."
                 )

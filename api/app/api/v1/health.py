@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from app.core.config import SAFETY_DISCLAIMER, Settings
-from app.db.session import check_db_health
 from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
+from app.core.config import SAFETY_DISCLAIMER, Settings
+from app.db.session import check_db_health
 
 router = APIRouter(tags=["Health"])
 
@@ -35,13 +36,9 @@ class HealthResponse(BaseModel):
 def build_health_payload(request: Request) -> tuple[int, HealthResponse]:
     settings: Settings = request.app.state.settings
     db_health = check_db_health(request.app.state.db_engine)
-    is_healthy = db_health.connected and (
-        db_health.dialect != "postgresql" or db_health.postgis_enabled
-    )
+    is_healthy = db_health.connected and (db_health.dialect != "postgresql" or db_health.postgis_enabled)
     status_label = "ok" if is_healthy else "degraded"
-    http_status = (
-        status.HTTP_200_OK if db_health.connected else status.HTTP_503_SERVICE_UNAVAILABLE
-    )
+    http_status = status.HTTP_200_OK if db_health.connected else status.HTTP_503_SERVICE_UNAVAILABLE
 
     payload = HealthResponse(
         status=status_label,

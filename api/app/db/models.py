@@ -6,7 +6,6 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from app.db.base import Base
 from sqlalchemy import (
     JSON,
     Boolean,
@@ -21,6 +20,8 @@ from sqlalchemy import (
     Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
 
 
 def utc_now() -> datetime:
@@ -235,7 +236,9 @@ class TransportCapacity(Base):
     driver_user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
-    mode: Mapped[str] = mapped_column(String(32), nullable=False)  # DONOR_SELF|NGO_VEHICLE|VOLUNTEER|PAID_FALLBACK
+    mode: Mapped[str] = mapped_column(
+        String(32), nullable=False
+    )  # DONOR_SELF|NGO_VEHICLE|VOLUNTEER|PAID_FALLBACK
     vehicle_type: Mapped[str] = mapped_column(String(120), nullable=False)
     max_portions: Mapped[int] = mapped_column(Integer, nullable=False)
     supports_hot: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -360,9 +363,7 @@ class FundingReservation(Base):
     __tablename__ = "reservations"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    fund_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("funds.id"), nullable=False
-    )
+    fund_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("funds.id"), nullable=False)
     job_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("jobs.id"), unique=True, nullable=False
     )
@@ -375,12 +376,8 @@ class LedgerEntry(Base):
     __tablename__ = "ledger_entries"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    fund_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("funds.id"), nullable=False
-    )
-    job_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("jobs.id"), nullable=True
-    )
+    fund_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("funds.id"), nullable=False)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), ForeignKey("jobs.id"), nullable=True)
     state: Mapped[str] = mapped_column(String(24), nullable=False)
     amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)

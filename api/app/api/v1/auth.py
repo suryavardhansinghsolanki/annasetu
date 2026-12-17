@@ -5,6 +5,11 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from fastapi import APIRouter, Depends, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.auth import (
     ActorContext,
     db_session,
@@ -27,10 +32,6 @@ from app.db.models import (
     User,
 )
 from app.services.otp import deliver_otp
-from fastapi import APIRouter, Depends, Request, status
-from pydantic import BaseModel, Field
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 router = APIRouter(tags=["Auth & Organisations"])
 
@@ -123,7 +124,9 @@ async def verify_otp(
         raise AppError(status_code=401, code="OTP_EXPIRED", message="OTP has expired.")
 
     if challenge.attempts >= 5:
-        raise AppError(status_code=429, code="OTP_ATTEMPTS_EXCEEDED", message="Too many invalid OTP attempts.")
+        raise AppError(
+            status_code=429, code="OTP_ATTEMPTS_EXCEEDED", message="Too many invalid OTP attempts."
+        )
 
     if not verify_secret_token(body.otp_code.strip(), challenge.otp_hash, settings.TOKEN_PEPPER):
         challenge.attempts += 1
@@ -147,7 +150,12 @@ async def verify_otp(
     return {
         "access_token": token,
         "token_type": "bearer",
-        "user": {"id": str(user.id), "email": user.email, "role": role, "organisation_id": str(org_id) if org_id else None},
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "role": role,
+            "organisation_id": str(org_id) if org_id else None,
+        },
     }
 
 
@@ -161,7 +169,9 @@ async def get_me(actor: ActorContext = Depends(get_current_actor)) -> dict[str, 
     }
 
 
-@router.post("/organisations", status_code=status.HTTP_201_CREATED, summary="Register organisation (enters PENDING)")
+@router.post(
+    "/organisations", status_code=status.HTTP_201_CREATED, summary="Register organisation (enters PENDING)"
+)
 async def create_organisation(
     body: CreateOrganisationBody,
     request: Request,
@@ -235,7 +245,9 @@ async def verify_organisation(
     prev = org.verification_status
     org.verification_status = body.status
 
-    profile = session.execute(select(DonorProfile).where(DonorProfile.organisation_id == org.id)).scalar_one_or_none()
+    profile = session.execute(
+        select(DonorProfile).where(DonorProfile.organisation_id == org.id)
+    ).scalar_one_or_none()
     if profile is not None:
         profile.is_suspended = body.status == "SUSPENDED"
 

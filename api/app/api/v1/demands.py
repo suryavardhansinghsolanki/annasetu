@@ -5,6 +5,11 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from fastapi import APIRouter, Depends, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.auth import (
     ActorContext,
     db_session,
@@ -14,10 +19,6 @@ from app.core.auth import (
 )
 from app.core.errors import AppError
 from app.db.models import Allocation, Demand, Organisation, PassportEvent
-from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, Field
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 router = APIRouter(tags=["Demands & Receivers"])
 
@@ -43,12 +44,16 @@ async def create_demand(
     session: Session = Depends(db_session),
 ) -> dict[str, object]:
     if actor.organisation_id is None:
-        raise AppError(status_code=403, code="ORG_REQUIRED", message="Receiver must belong to an organisation.")
+        raise AppError(
+            status_code=403, code="ORG_REQUIRED", message="Receiver must belong to an organisation."
+        )
     org = session.get(Organisation, actor.organisation_id)
     if org is None:
         raise AppError(status_code=404, code="ORG_NOT_FOUND", message="Receiver organisation not found.")
     if org.verification_status != "VERIFIED" and actor.role != "admin":
-        raise AppError(status_code=403, code="RECEIVER_NOT_VERIFIED", message="Receiver must be verified first.")
+        raise AppError(
+            status_code=403, code="RECEIVER_NOT_VERIFIED", message="Receiver must be verified first."
+        )
 
     open_until = body.open_until if body.open_until.tzinfo else body.open_until.replace(tzinfo=UTC)
     demand = Demand(
@@ -83,9 +88,7 @@ async def list_demands(
         rows = list(session.execute(select(Demand)).scalars())
     elif actor.role == "receiver" and actor.organisation_id is not None:
         rows = list(
-            session.execute(
-                select(Demand).where(Demand.receiver_org_id == actor.organisation_id)
-            ).scalars()
+            session.execute(select(Demand).where(Demand.receiver_org_id == actor.organisation_id)).scalars()
         )
     else:
         rows = []

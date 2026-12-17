@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 
 import httpx
-from app.core.config import Settings
-from app.db.models import RouteCacheEntry
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.db.models import RouteCacheEntry
+
+logger = logging.getLogger("annasetu.routing")
 
 
 @dataclass(frozen=True)
@@ -203,7 +207,7 @@ def solve_multi_pickup_route(
         routing = pywrapcp.RoutingModel(manager)
 
         def time_cb(from_idx: int, to_idx: int) -> int:
-            return time_mat[manager.IndexToNode(from_idx)][manager.IndexToNode(to_idx)]
+            return int(time_mat[manager.IndexToNode(from_idx)][manager.IndexToNode(to_idx)])
 
         transit_idx = routing.RegisterTransitCallback(time_cb)
         routing.SetArcCostEvaluatorOfAllVehicles(transit_idx)
@@ -264,8 +268,8 @@ def solve_multi_pickup_route(
                 unassigned_task_ids=dropped_ids,
                 eta_source="estimated_haversine",
             )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("OR-Tools solver failed or unavailable (%s); falling back to greedy heuristic.", exc)
 
     # Greedy nearest-feasible fallback: tightest expiry first, pickup all then drop all
     ordered = sorted(filtered_kept, key=lambda x: x.expiry_minutes_from_now)

@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import uuid
 
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
 from app.core.auth import (
     ActorContext,
     db_session,
@@ -18,9 +22,6 @@ from app.services.funding import approve_and_settle_job_payout, release_job_rese
 from app.services.handover import process_delivery_handover, process_pickup_handover
 from app.services.matching import plan_and_reserve_batch
 from app.services.routing import GeoCoord, PickupDropTask, solve_multi_pickup_route
-from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
 
 router = APIRouter(tags=["Transport, Handover & Routing"])
 
@@ -76,7 +77,9 @@ async def accept_job(
     if actor.role == "volunteer" and job.driver_user_id != actor.user_id:
         raise AppError(status_code=403, code="FORBIDDEN", message="Job is assigned to another driver.")
     if job.status != "OFFERED":
-        raise AppError(status_code=409, code="INVALID_JOB_STATE", message=f"Cannot accept job in state {job.status}.")
+        raise AppError(
+            status_code=409, code="INVALID_JOB_STATE", message=f"Cannot accept job in state {job.status}."
+        )
 
     job.status = "ACCEPTED"
     job.version += 1
@@ -110,7 +113,9 @@ async def cancel_job(
     if actor.role == "volunteer" and job.driver_user_id != actor.user_id:
         raise AppError(status_code=403, code="FORBIDDEN", message="Cannot cancel another driver's job.")
     if job.status in {"DELIVERED", "CANCELLED"}:
-        raise AppError(status_code=409, code="INVALID_JOB_STATE", message=f"Cannot cancel job in state {job.status}.")
+        raise AppError(
+            status_code=409, code="INVALID_JOB_STATE", message=f"Cannot cancel job in state {job.status}."
+        )
 
     job.status = "CANCELLED"
     job.cancellation_reason = body.reason
@@ -231,7 +236,9 @@ async def deliver_job(
     }
 
 
-@router.post("/jobs/{job_id}/payout/approve", summary="Admin settles verified job payout once (drivers blocked)")
+@router.post(
+    "/jobs/{job_id}/payout/approve", summary="Admin settles verified job payout once (drivers blocked)"
+)
 async def approve_payout(
     job_id: uuid.UUID,
     body: PayoutApproveBody,
@@ -243,7 +250,9 @@ async def approve_payout(
     if job is None:
         raise AppError(status_code=404, code="JOB_NOT_FOUND", message="Job not found.")
     if actor.role != "admin":
-        raise AppError(status_code=403, code="FORBIDDEN_ROLE", message="Only finance/zone admin can approve payouts.")
+        raise AppError(
+            status_code=403, code="FORBIDDEN_ROLE", message="Only finance/zone admin can approve payouts."
+        )
 
     payout = approve_and_settle_job_payout(
         session=session,

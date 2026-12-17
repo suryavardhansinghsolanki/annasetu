@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.auth import generate_numeric_otp, generate_signed_qr_token, hash_secret_token
 from app.core.config import Settings
 from app.db.models import (
@@ -29,8 +32,6 @@ from app.services.screening import (
     DEFAULT_WEIGHTS_CONFIG,
     compute_spoilage_snapshot,
 )
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 
 @dataclass(frozen=True)
@@ -130,9 +131,7 @@ def plan_and_reserve_batch(
         ).scalars()
     )
     funds = list(
-        session.execute(
-            _lock_query(select(FundPool).where(FundPool.available_paise > 0), session)
-        ).scalars()
+        session.execute(_lock_query(select(FundPool).where(FundPool.available_paise > 0), session)).scalars()
     )
 
     eligible_transports = [
@@ -173,7 +172,10 @@ def plan_and_reserve_batch(
             continue
 
         slack_term = max(0.0, min(1.0, (spoilage.remaining_minutes - est.eta_minutes - min_buffer) / 180.0))
-        demand_fit = min(1.0, min(donation.remaining_portions, demand.remaining_portions) / max(1, demand.remaining_portions))
+        demand_fit = min(
+            1.0,
+            min(donation.remaining_portions, demand.remaining_portions) / max(1, demand.remaining_portions),
+        )
         dist_term = max(0.0, min(1.0, 1.0 - est.eta_minutes / 60.0))
         vol_term = min(1.0, len(eligible_transports) / 3.0)
         rel_term = max(0.0, min(1.0, demand.reliability))
@@ -204,16 +206,21 @@ def plan_and_reserve_batch(
             break
 
         total_avail_funds = sum(f.available_paise for f in funds)
+        desired_amount = min(donation.remaining_portions, demand.remaining_portions)
         affordable_transports = sorted(
             [t for t in eligible_transports if t.estimated_rate_paise <= total_avail_funds],
-            key=lambda t: t.estimated_rate_paise,
+            key=lambda t: (
+                0 if t.max_portions >= desired_amount else 1,
+                t.estimated_rate_paise,
+                -t.max_portions,
+            ),
         )
         if not affordable_transports:
             unfunded_blocked = True
             continue
 
         chosen_transport = affordable_transports[0]
-        amount = min(donation.remaining_portions, demand.remaining_portions, chosen_transport.max_portions)
+        amount = min(desired_amount, chosen_transport.max_portions)
         if amount <= 0:
             continue
 

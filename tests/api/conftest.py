@@ -11,20 +11,23 @@ import pytest
 from fastapi.testclient import TestClient
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+API_DIR = ROOT_DIR / "api"
+for p in (ROOT_DIR, API_DIR):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
 
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 os.environ.setdefault("ALLOW_MOCK_OTP", "true")
+
+from db.seed.jaipur_seed import seed_synthetic_jaipur_data  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
 from app.core.auth import issue_access_token  # noqa: E402
 from app.db import models as _models  # noqa: E402, F401
 from app.db.base import Base  # noqa: E402
 from app.db.models import Membership, Organisation, User  # noqa: E402
 from app.main import create_app  # noqa: E402
-from db.seed.jaipur_seed import seed_synthetic_jaipur_data  # noqa: E402
-from sqlalchemy import select  # noqa: E402
 
 
 @pytest.fixture()
@@ -46,9 +49,12 @@ def client(app) -> Generator[TestClient, None, None]:  # type: ignore[no-untyped
 def auth_headers(app) -> dict[str, dict[str, str]]:  # type: ignore[no-untyped-def]
     settings = app.state.settings
     with app.state.session_factory() as session:
+
         def token_for(email: str, role_override: str | None = None) -> dict[str, str]:
             user = session.execute(select(User).where(User.email == email)).scalar_one()
-            mem = session.execute(select(Membership).where(Membership.user_id == user.id)).scalar_one_or_none()
+            mem = session.execute(
+                select(Membership).where(Membership.user_id == user.id)
+            ).scalar_one_or_none()
             role = role_override or (mem.role if mem else "donor")
             org_id = mem.organisation_id if mem else None
             jwt_tok = issue_access_token(

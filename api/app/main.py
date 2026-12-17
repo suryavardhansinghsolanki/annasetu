@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
 from app.api.v1.auth import router as auth_v1_router
 from app.api.v1.demands import router as demands_v1_router
 from app.api.v1.donations import router as donations_v1_router
@@ -13,9 +17,6 @@ from app.core.config import SAFETY_DISCLAIMER, Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.security import RequestIDMiddleware, SecurityHeadersMiddleware
 from app.db.session import create_db_engine, create_session_factory
-from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
 
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
@@ -36,10 +37,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="AnnaSetu API",
         version=settings.APP_VERSION,
-        description=(
-            "Hyperlocal surplus food rescue & coordination API. "
-            + SAFETY_DISCLAIMER
-        ),
+        description=("Hyperlocal surplus food rescue & coordination API. " + SAFETY_DISCLAIMER),
         docs_url=None if is_prod else "/docs",
         redoc_url=None if is_prod else "/redoc",
         openapi_url=None if is_prod else "/openapi.json",

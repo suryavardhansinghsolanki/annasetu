@@ -9,9 +9,10 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from fastapi import status
+
 from app.core.config import Settings
 from app.core.errors import AppError
-from fastapi import status
 
 _JPEG_MAGIC = b"\xff\xd8\xff"
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -39,7 +40,12 @@ def detect_and_validate_image(data: bytes, content_type: str, max_bytes: int) ->
         return "image/jpeg"
     if data.startswith(_PNG_MAGIC) and content_type == "image/png":
         return "image/png"
-    if data.startswith(_WEBP_RIFF) and len(data) > 12 and data[8:12] == b"WEBP" and content_type == "image/webp":
+    if (
+        data.startswith(_WEBP_RIFF)
+        and len(data) > 12
+        and data[8:12] == b"WEBP"
+        and content_type == "image/webp"
+    ):
         return "image/webp"
 
     raise AppError(

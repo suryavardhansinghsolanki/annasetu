@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import uuid
 
+from fastapi import status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.errors import AppError
 from app.db.models import (
     AuditEvent,
@@ -13,9 +17,6 @@ from app.db.models import (
     PayoutRecord,
     TransportJob,
 )
-from fastapi import status
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 
 def release_job_reservation(

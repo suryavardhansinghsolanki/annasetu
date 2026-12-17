@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.config import get_settings
 from app.db.models import (
     Demand,
@@ -20,8 +23,6 @@ from app.db.models import (
 )
 from app.db.session import create_db_engine, create_session_factory
 from app.services.screening import DEFAULT_RULES_CONFIG, DEFAULT_WEIGHTS_CONFIG
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 
 def seed_synthetic_jaipur_data(session: Session) -> dict[str, object]:
@@ -34,17 +35,39 @@ def seed_synthetic_jaipur_data(session: Session) -> dict[str, object]:
     now = datetime.now(UTC)
 
     # Seed users (synthetic demo accounts)
-    admin_u = User(email="admin.demo@annasetu.invalid", full_name="Zone Admin [SYNTHETIC DEMO]", is_synthetic=True)
-    safety_u = User(email="safety.demo@annasetu.invalid", full_name="Safety Lead [SYNTHETIC DEMO]", is_synthetic=True)
-    donor_u = User(email="donor.demo@annasetu.invalid", full_name="Hotel Chef [SYNTHETIC DEMO]", is_synthetic=True)
-    rec_a_u = User(email="kitchena.demo@annasetu.invalid", full_name="Kitchen A Lead [SYNTHETIC DEMO]", is_synthetic=True)
-    rec_b_u = User(email="shelterb.demo@annasetu.invalid", full_name="Shelter B Lead [SYNTHETIC DEMO]", is_synthetic=True)
-    rec_c_u = User(email="ngoc.demo@annasetu.invalid", full_name="NGO C Lead [SYNTHETIC DEMO]", is_synthetic=True)
-    rec_d_u = User(email="shelterd.demo@annasetu.invalid", full_name="Shelter D Lead [SYNTHETIC DEMO]", is_synthetic=True)
-    vol_u = User(email="volunteer.demo@annasetu.invalid", full_name="Rahul EV [SYNTHETIC DEMO]", is_synthetic=True)
-    paid_drv_u = User(email="fleet.demo@annasetu.invalid", full_name="Paid Van Driver [SYNTHETIC DEMO]", is_synthetic=True)
-    sponsor_u = User(email="sponsor.demo@annasetu.invalid", full_name="CSR Sponsor [SYNTHETIC DEMO]", is_synthetic=True)
-    session.add_all([admin_u, safety_u, donor_u, rec_a_u, rec_b_u, rec_c_u, rec_d_u, vol_u, paid_drv_u, sponsor_u])
+    admin_u = User(
+        email="admin.demo@annasetu.invalid", full_name="Zone Admin [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    safety_u = User(
+        email="safety.demo@annasetu.invalid", full_name="Safety Lead [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    donor_u = User(
+        email="donor.demo@annasetu.invalid", full_name="Hotel Chef [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    rec_a_u = User(
+        email="kitchena.demo@annasetu.invalid", full_name="Kitchen A Lead [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    rec_b_u = User(
+        email="shelterb.demo@annasetu.invalid", full_name="Shelter B Lead [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    rec_c_u = User(
+        email="ngoc.demo@annasetu.invalid", full_name="NGO C Lead [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    rec_d_u = User(
+        email="shelterd.demo@annasetu.invalid", full_name="Shelter D Lead [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    vol_u = User(
+        email="volunteer.demo@annasetu.invalid", full_name="Rahul EV [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    paid_drv_u = User(
+        email="fleet.demo@annasetu.invalid", full_name="Paid Van Driver [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    sponsor_u = User(
+        email="sponsor.demo@annasetu.invalid", full_name="CSR Sponsor [SYNTHETIC DEMO]", is_synthetic=True
+    )
+    session.add_all(
+        [admin_u, safety_u, donor_u, rec_a_u, rec_b_u, rec_c_u, rec_d_u, vol_u, paid_drv_u, sponsor_u]
+    )
     session.flush()
 
     donor_org = Organisation(
@@ -141,19 +164,21 @@ def seed_synthetic_jaipur_data(session: Session) -> dict[str, object]:
     session.add_all([donor_org, org_a, org_b, org_c, org_d, fleet_org, sponsor_org])
     session.flush()
 
-    session.add_all([
-        Membership(user_id=admin_u.id, organisation_id=donor_org.id, role="admin"),
-        Membership(user_id=safety_u.id, organisation_id=donor_org.id, role="safety_reviewer"),
-        Membership(user_id=donor_u.id, organisation_id=donor_org.id, role="donor"),
-        Membership(user_id=rec_a_u.id, organisation_id=org_a.id, role="receiver"),
-        Membership(user_id=rec_b_u.id, organisation_id=org_b.id, role="receiver"),
-        Membership(user_id=rec_c_u.id, organisation_id=org_c.id, role="receiver"),
-        Membership(user_id=rec_d_u.id, organisation_id=org_d.id, role="receiver"),
-        Membership(user_id=vol_u.id, organisation_id=fleet_org.id, role="volunteer"),
-        Membership(user_id=paid_drv_u.id, organisation_id=fleet_org.id, role="volunteer"),
-        Membership(user_id=sponsor_u.id, organisation_id=sponsor_org.id, role="sponsor"),
-        DonorProfile(organisation_id=donor_org.id, normal_max_portions=600),
-    ])
+    session.add_all(
+        [
+            Membership(user_id=admin_u.id, organisation_id=donor_org.id, role="admin"),
+            Membership(user_id=safety_u.id, organisation_id=donor_org.id, role="safety_reviewer"),
+            Membership(user_id=donor_u.id, organisation_id=donor_org.id, role="donor"),
+            Membership(user_id=rec_a_u.id, organisation_id=org_a.id, role="receiver"),
+            Membership(user_id=rec_b_u.id, organisation_id=org_b.id, role="receiver"),
+            Membership(user_id=rec_c_u.id, organisation_id=org_c.id, role="receiver"),
+            Membership(user_id=rec_d_u.id, organisation_id=org_d.id, role="receiver"),
+            Membership(user_id=vol_u.id, organisation_id=fleet_org.id, role="volunteer"),
+            Membership(user_id=paid_drv_u.id, organisation_id=fleet_org.id, role="volunteer"),
+            Membership(user_id=sponsor_u.id, organisation_id=sponsor_org.id, role="sponsor"),
+            DonorProfile(organisation_id=donor_org.id, normal_max_portions=600),
+        ]
+    )
 
     session.add(
         SafetyRuleConfigRecord(
@@ -164,77 +189,81 @@ def seed_synthetic_jaipur_data(session: Session) -> dict[str, object]:
         )
     )
 
-    session.add_all([
-        Demand(
-            receiver_org_id=org_a.id,
-            is_community_fridge=False,
-            accepted_dietary=["VEG"],
-            storage_capabilities=["HOT_HELD", "CHILLED"],
-            required_portions=220,
-            remaining_portions=220,
-            open_until=now + timedelta(hours=5),
-            urgency=0.92,
-            is_synthetic=True,
-        ),
-        Demand(
-            receiver_org_id=org_b.id,
-            is_community_fridge=False,
-            accepted_dietary=["VEG", "NON_VEG"],
-            storage_capabilities=["HOT_HELD", "CHILLED"],
-            required_portions=150,
-            remaining_portions=150,
-            open_until=now + timedelta(hours=5),
-            urgency=0.88,
-            is_synthetic=True,
-        ),
-        Demand(
-            receiver_org_id=org_c.id,
-            is_community_fridge=False,
-            accepted_dietary=["VEG"],
-            storage_capabilities=["HOT_HELD", "CHILLED"],
-            required_portions=130,
-            remaining_portions=130,
-            open_until=now + timedelta(hours=5),
-            urgency=0.84,
-            is_synthetic=True,
-        ),
-        Demand(
-            receiver_org_id=org_d.id,
-            is_community_fridge=False,
-            accepted_dietary=["VEG"],
-            storage_capabilities=["AMBIENT"],
-            required_portions=200,
-            remaining_portions=200,
-            open_until=now + timedelta(hours=5),
-            urgency=0.99,
-            is_synthetic=True,
-        ),
-    ])
+    session.add_all(
+        [
+            Demand(
+                receiver_org_id=org_a.id,
+                is_community_fridge=False,
+                accepted_dietary=["VEG"],
+                storage_capabilities=["HOT_HELD", "CHILLED"],
+                required_portions=220,
+                remaining_portions=220,
+                open_until=now + timedelta(hours=5),
+                urgency=0.92,
+                is_synthetic=True,
+            ),
+            Demand(
+                receiver_org_id=org_b.id,
+                is_community_fridge=False,
+                accepted_dietary=["VEG", "NON_VEG"],
+                storage_capabilities=["HOT_HELD", "CHILLED"],
+                required_portions=150,
+                remaining_portions=150,
+                open_until=now + timedelta(hours=5),
+                urgency=0.88,
+                is_synthetic=True,
+            ),
+            Demand(
+                receiver_org_id=org_c.id,
+                is_community_fridge=False,
+                accepted_dietary=["VEG"],
+                storage_capabilities=["HOT_HELD", "CHILLED"],
+                required_portions=130,
+                remaining_portions=130,
+                open_until=now + timedelta(hours=5),
+                urgency=0.84,
+                is_synthetic=True,
+            ),
+            Demand(
+                receiver_org_id=org_d.id,
+                is_community_fridge=False,
+                accepted_dietary=["VEG"],
+                storage_capabilities=["AMBIENT"],
+                required_portions=200,
+                remaining_portions=200,
+                open_until=now + timedelta(hours=5),
+                urgency=0.99,
+                is_synthetic=True,
+            ),
+        ]
+    )
 
-    session.add_all([
-        TransportCapacity(
-            partner_org_id=fleet_org.id,
-            driver_user_id=vol_u.id,
-            mode="VOLUNTEER",
-            vehicle_type="EV Two-Wheeler + Box",
-            max_portions=120,
-            supports_hot=True,
-            supports_chilled=True,
-            estimated_rate_paise=0,
-            is_synthetic=True,
-        ),
-        TransportCapacity(
-            partner_org_id=fleet_org.id,
-            driver_user_id=paid_drv_u.id,
-            mode="PAID_FALLBACK",
-            vehicle_type="Insulated Van",
-            max_portions=550,
-            supports_hot=True,
-            supports_chilled=True,
-            estimated_rate_paise=15000,
-            is_synthetic=True,
-        ),
-    ])
+    session.add_all(
+        [
+            TransportCapacity(
+                partner_org_id=fleet_org.id,
+                driver_user_id=vol_u.id,
+                mode="VOLUNTEER",
+                vehicle_type="EV Two-Wheeler + Box",
+                max_portions=120,
+                supports_hot=True,
+                supports_chilled=True,
+                estimated_rate_paise=0,
+                is_synthetic=True,
+            ),
+            TransportCapacity(
+                partner_org_id=fleet_org.id,
+                driver_user_id=paid_drv_u.id,
+                mode="PAID_FALLBACK",
+                vehicle_type="Insulated Van",
+                max_portions=550,
+                supports_hot=True,
+                supports_chilled=True,
+                estimated_rate_paise=15000,
+                is_synthetic=True,
+            ),
+        ]
+    )
 
     session.add(
         FundPool(

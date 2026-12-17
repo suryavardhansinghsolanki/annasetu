@@ -1,29 +1,28 @@
 # PROGRESS.md — AnnaSetu Build Log
 
 ## Current Status
-- **Active Phase:** Local-First Build — Frontend Sequences (Deployment deferred to final phase per user instruction)
+- **Active Phase:** Local Build Complete & Verified — Ready for Final Cloud Deployment (`Phase 10`)
 - **Last Updated:** 2026-12-18
-- **Next Gate:** Complete Frontend & Local Backend verification (`ruff`, `mypy`, `pytest`, `eslint`, `tsc`, `vitest`, Playwright desktop + 360px mobile) once Python 3.12 & Node.js 22 LTS are installed, then execute final cloud deployment.
+- **Next Gate:** Push to GitHub, connect Render + Postgres(PostGIS) + Vercel + Resend/UptimeRobot, verify live URLs + smoke test (`APPROVED` to finish).
 
 ---
 
 ## Phase Log
 
-### Phase 1 (Local-First Frontend Build): Complete (Code Written — Pending Node.js/Vitest/Playwright Run)
-- **Completed:**
-  - Modular React + Vite + TypeScript + Tailwind PWA in `frontend/src/` covering all 9 operational workflows, bilingual English/Hindi UI, Low-Data mode, SEO meta/OpenGraph/JSON-LD/`robots.txt`/`sitemap.xml`, and `360px` mobile-first layout.
-  - Deterministic TypeScript domain engines (`frontend/src/lib/engines.ts`) and Vitest unit tests (`frontend/src/lib/engines.test.ts`, `frontend/src/App.test.tsx`) covering spoilage timers, 9 food-safety screening rules, 500-portion split, `NO_FEASIBLE_FUNDED_ROUTE`, OTP/QR single-use hashing, and 30+ Hinglish/English WhatsApp utterances.
-  - Synthetic Jaipur pilot seed (`frontend/src/data/syntheticJaipurSeed.ts`) explicitly flagged `isSynthetic: true` (`[SYNTHETIC DEMO]`).
+### Phase 0–2 (Local-First Full-Stack Build & QA): Complete & Verified
+- **Verified Evidence (2026-12-18, Python 3.14.11 + Node v22.12.0):**
+  - `ruff check --config api/pyproject.toml api db tests`: 0 errors.
+  - `mypy --config-file api/pyproject.toml api`: 0 errors across 28 source files.
+  - `pytest -c api/pyproject.toml tests/api -v`: **19/19 passed** (`T01`–`T12` acceptance matrix, 30 Hinglish/English WhatsApp utterances + HMAC signature, OR-Tools multi-pickup routing, spoilage timer states, RBAC/org isolation, health & security checks).
+  - `alembic -c db/alembic.ini upgrade head`: `20261217_0001 -> 20261218_0002` applied cleanly.
+  - `npm --prefix frontend run lint` (`eslint .`): 0 errors, 0 warnings.
+  - `npm --prefix frontend run typecheck` (`tsc -b --noEmit`): 0 errors.
+  - `npm --prefix frontend run test` (`vitest run`): **8/8 passed** across 2 test files.
+  - `npm --prefix frontend run build`: clean Vite PWA bundle (`248.45 kB` / `79.24 kB` gzipped entry, 30 precached entries).
+  - `tests/e2e/verify_live_ui.py` (Playwright + headless Chrome against live `uvicorn` + `vite preview`): **Passed** across all 15 routes on both **Desktop (`1280x800`)** and **Mobile (`360x800`)** with zero JS page errors, zero local asset failures, and zero horizontal overflow.
+  - `openapi.json`: exported at repository root.
 
-### Phase 2 (Local-First Backend APIs & DB): Complete (Code Written — Pending Python/Pytest Run)
-- **Completed:**
-  - Full canonical SQLAlchemy 2 schema (`api/app/db/models.py`) + Alembic migration (`db/migrations/versions/20261218_0002_full_core_schema.py`) + idempotent Jaipur synthetic seed (`db/seed/jaipur_seed.py`).
-  - Hardened JWT + HMAC-SHA256 OTP/QR token hashing + RBAC/organisation scope + rate limiting (`api/app/core/auth.py`), Resend/mock OTP adapter (`api/app/services/otp.py`), magic-byte image validation & signed URLs (`api/app/services/storage.py`).
-  - Core services: 9-rule food safety screening & spoilage timer (`screening.py`), Google OR-Tools + greedy fallback multi-pickup routing + OSRM cache (`routing.py`), atomic constraint-first matching (`matching.py`), single-use OTP/QR handover (`handover.py`), simulated paise ledger (`funding.py`), Hinglish/English WhatsApp parser + optional Gemini Flash adapter (`whatsapp.py`).
-  - Full `/api/v1` REST routers (`auth.py`, `donations.py`, `demands.py`, `jobs.py`, `platform.py`) and comprehensive acceptance test suite (`tests/api/test_acceptance_matrix.py`, `tests/e2e/full-flows.spec.ts`, `docs/DEMO_SCRIPT.md`).
-
-### Phase 3 (Local QA Verification & Final Deployment): Pending Local Python/Node Installation
-- Waiting for **Python 3.12+** and **Node.js 22 LTS** installation on this machine to execute `ruff`, `mypy`, `pytest`, `eslint`, `tsc`, `vitest`, `playwright` (desktop + 360px mobile), export `openapi.json`, and then proceed to final live deployment.
+### Final Phase (Cloud Deployment & `.com` / `.vercel.app`): Ready for User Setup
 - **Started:** 2026-12-17
 - **Goals:**
   1. Research and document verified free-tier limits and trade-offs.

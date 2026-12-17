@@ -48,6 +48,10 @@ class ScreeningEvaluation:
     reason_summary: str
 
 
+def _ensure_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+
+
 def compute_spoilage_snapshot(
     *,
     prep_at: datetime,
@@ -57,13 +61,15 @@ def compute_spoilage_snapshot(
     now: datetime | None = None,
 ) -> SpoilageSnapshot:
     cfg = rules or DEFAULT_RULES_CONFIG
-    current = now or datetime.now(UTC)
+    current = _ensure_utc(now or datetime.now(UTC))
+    prep_utc = _ensure_utc(prep_at)
+    declared_utc = _ensure_utc(declared_use_by)
     windows = cfg.get("category_windows_minutes", DEFAULT_RULES_CONFIG["category_windows_minutes"])
     cat_mins = int(windows.get(category, 240))
-    cat_expiry = prep_at + timedelta(minutes=cat_mins)
-    effective_expiry = min(cat_expiry, declared_use_by)
+    cat_expiry = prep_utc + timedelta(minutes=cat_mins)
+    effective_expiry = min(cat_expiry, declared_utc)
 
-    total_mins = max(1, round((effective_expiry - prep_at).total_seconds() / 60))
+    total_mins = max(1, round((effective_expiry - prep_utc).total_seconds() / 60))
     remaining_mins = round((effective_expiry - current).total_seconds() / 60)
     pct = max(0, min(100, round((remaining_mins / total_mins) * 100)))
 
@@ -160,7 +166,7 @@ def evaluate_donation_screening(
                 decision="REJECTED",
                 rule_version=rule_version,
                 reason_codes=["TEMPERATURE_BELOW_HOT_HOLD_SAFE_ZONE"],
-                reason_summary=f"Blocked: {temperature_celsius}°C is inside the 5–60°C risk zone for hot-held food.",
+                reason_summary=f"Blocked: {temperature_celsius}°C is inside the 5-60°C risk zone for hot-held food.",
             )
         if storage_class == "CHILLED" and temperature_celsius > 5.0:
             return ScreeningEvaluation(

@@ -7,6 +7,12 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
+from fastapi import APIRouter, Depends, File, Header, Query, Request, UploadFile, status
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.auth import (
     ActorContext,
     db_session,
@@ -38,11 +44,6 @@ from app.services.screening import (
     evaluate_donation_screening,
 )
 from app.services.storage import store_private_evidence, verify_local_evidence_signature
-from fastapi import APIRouter, Depends, File, Header, Query, Request, UploadFile, status
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 router = APIRouter(tags=["Donations & Safety"])
 
@@ -93,7 +94,11 @@ def _get_active_rules_and_weights(session: Session) -> tuple[dict[str, object], 
     return cfg.rules_json, cfg.weights_json
 
 
-@router.post("/donations", status_code=status.HTTP_201_CREATED, summary="Create surplus donation and run safety screening")
+@router.post(
+    "/donations",
+    status_code=status.HTTP_201_CREATED,
+    summary="Create surplus donation and run safety screening",
+)
 async def create_donation(
     body: CreateDonationBody,
     request: Request,
@@ -120,14 +125,16 @@ async def create_donation(
 
     dup_hash = False
     if body.photo_hash:
-        existing = session.execute(
-            select(Donation.id).where(Donation.photo_hash == body.photo_hash)
-        ).first()
+        existing = session.execute(select(Donation.id).where(Donation.photo_hash == body.photo_hash)).first()
         dup_hash = existing is not None
 
     prep_at = body.prep_at if body.prep_at.tzinfo else body.prep_at.replace(tzinfo=UTC)
     use_by = body.declared_use_by if body.declared_use_by.tzinfo else body.declared_use_by.replace(tzinfo=UTC)
-    pickup_end = body.pickup_window_end if body.pickup_window_end.tzinfo else body.pickup_window_end.replace(tzinfo=UTC)
+    pickup_end = (
+        body.pickup_window_end
+        if body.pickup_window_end.tzinfo
+        else body.pickup_window_end.replace(tzinfo=UTC)
+    )
 
     eval_res = evaluate_donation_screening(
         food_name=body.food_name,
@@ -143,7 +150,8 @@ async def create_donation(
         photo_hash=body.photo_hash,
         donor_declaration=body.donor_declaration,
         donor_verified=donor_org.verification_status == "VERIFIED",
-        donor_suspended=donor_org.verification_status == "SUSPENDED" or (profile.is_suspended if profile else False),
+        donor_suspended=donor_org.verification_status == "SUSPENDED"
+        or (profile.is_suspended if profile else False),
         donor_violations_count=profile.violations_count if profile else 0,
         donor_normal_max_portions=profile.normal_max_portions if profile else 500,
         duplicate_photo_hash_exists=dup_hash,
@@ -266,7 +274,9 @@ async def get_signed_evidence(
     if "/" in storage_key or "\\" in storage_key or ".." in storage_key:
         raise AppError(status_code=400, code="INVALID_KEY", message="Invalid storage key.")
     if not verify_local_evidence_signature(storage_key, exp, sig, settings):
-        raise AppError(status_code=403, code="INVALID_OR_EXPIRED_URL", message="Signed URL expired or invalid.")
+        raise AppError(
+            status_code=403, code="INVALID_OR_EXPIRED_URL", message="Signed URL expired or invalid."
+        )
     file_path = Path("local_storage") / "evidence" / storage_key
     if not file_path.exists():
         raise AppError(status_code=404, code="EVIDENCE_NOT_FOUND", message="Evidence file not found.")
@@ -343,7 +353,9 @@ async def review_donation(
     return {"id": str(donation.id), "status": donation.status, "rule_version": rule_ver}
 
 
-@router.post("/donations/{donation_id}/plan", summary="Atomically match, split, and reserve transport + funding")
+@router.post(
+    "/donations/{donation_id}/plan", summary="Atomically match, split, and reserve transport + funding"
+)
 async def plan_donation(
     donation_id: uuid.UUID,
     request: Request,
@@ -436,7 +448,9 @@ async def plan_donation(
     return response_payload
 
 
-@router.post("/donations/{donation_id}/recall", summary="Safety lead triggers recall and holds uncollected allocations")
+@router.post(
+    "/donations/{donation_id}/recall", summary="Safety lead triggers recall and holds uncollected allocations"
+)
 async def recall_donation(
     donation_id: uuid.UUID,
     body: RecallBody,
@@ -459,7 +473,9 @@ async def recall_donation(
             a.status = "HELD"
             held_allocs += 1
 
-    jobs = list(session.execute(select(TransportJob).where(TransportJob.donation_id == donation.id)).scalars())
+    jobs = list(
+        session.execute(select(TransportJob).where(TransportJob.donation_id == donation.id)).scalars()
+    )
     for j in jobs:
         if j.status != "DELIVERED":
             j.status = "HELD"

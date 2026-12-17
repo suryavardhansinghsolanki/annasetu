@@ -5,13 +5,17 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import re
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+
 from app.core.config import Settings
+
+logger = logging.getLogger("annasetu.whatsapp")
 
 
 @dataclass
@@ -32,15 +36,15 @@ class WhatsAppDraft:
         return asdict(self)
 
 
-def verify_meta_webhook_signature(payload_bytes: bytes, signature_header: str | None, app_secret: str) -> bool:
+def verify_meta_webhook_signature(
+    payload_bytes: bytes, signature_header: str | None, app_secret: str
+) -> bool:
     """Verify Meta X-Hub-Signature-256 header when META_APP_SECRET is configured."""
     if not app_secret:
         return True
     if not signature_header or not signature_header.startswith("sha256="):
         return False
-    expected = "sha256=" + hmac.new(
-        app_secret.encode("utf-8"), payload_bytes, hashlib.sha256
-    ).hexdigest()
+    expected = "sha256=" + hmac.new(app_secret.encode("utf-8"), payload_bytes, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature_header)
 
 
@@ -58,7 +62,9 @@ def parse_whatsapp_message_rules(
         r"(\d{1,4})\s*(?:veg(?:etarian)?|non[\s-]?veg|meals?|plates?|thali(?:yan|s)?|packets?|boxes?|portions?|logon|logo|people|kg|packs?)",
         lower,
     )
-    fallback_num = re.search(r"\b(\d{2,4})\b", lower) if not qty_match and prev.get("portions") is None else None
+    fallback_num = (
+        re.search(r"\b(\d{2,4})\b", lower) if not qty_match and prev.get("portions") is None else None
+    )
     portions: int | None = (
         int(qty_match.group(1))
         if qty_match
@@ -78,18 +84,22 @@ def parse_whatsapp_message_rules(
     if re.search(r"\b(paneer|kheer|malai|rabri|dahi|curd|milk|cream|chicken|mutton|egg|fish|meat)\b", lower):
         category = "HIGH_RISK_COOKED"
         food_name = food_name or "Cooked High-Risk Dish (Dairy/Meat/Egg)"
-    elif re.search(r"\b(packed|sealed|tetrapack|biscuit packet|meal box sealed)\b", lower):
-        category = "PACKAGED_SEALED"
-        food_name = food_name or "Packaged Sealed Meals"
-    elif re.search(r"\b(bread|bun|pastry|cake|namkeen|samosa|kachori|biscuit|bakery|dry snack)\b", lower):
-        category = "BAKERY_DRY"
-        food_name = food_name or "Bakery / Dry Snacks"
-    elif re.search(r"\b(rice|chawal|dal|roti|chapati|sabzi|pulao|khichdi|thali|meals?|khana|bhojan)\b", lower):
+    elif re.search(
+        r"\b(rice|chawal|dal|roti|chapati|sabzi|pulao|khichdi|thali|meals?|khana|bhojan)\b", lower
+    ):
         category = "COOKED_STAPLES"
         food_name = food_name or "Cooked Vegetarian Meals (Dal/Rice/Roti)"
+    elif re.search(r"\b(bread|bun|pastry|cake|namkeen|samosa|kachori|biscuit|bakery|dry snack)\b", lower):
+        category = category or "BAKERY_DRY"
+        food_name = food_name or "Bakery / Dry Snacks"
+    elif not category and re.search(r"\b(sealed|tetrapack|biscuit packet|meal box sealed|packed)\b", lower):
+        category = "PACKAGED_SEALED"
+        food_name = food_name or "Packaged Sealed Meals"
 
     pickup_within_minutes: int | None = prev.get("pickup_within_minutes")
-    min_match = re.search(r"(?:within|in|me|mein|next|under)\s*(\d{1,3})\s*(?:min|mins|minute|minutes|m)\b", lower)
+    min_match = re.search(
+        r"(?:within|in|me|mein|next|under)\s*(\d{1,3})\s*(?:min|mins|minute|minutes|m)\b", lower
+    )
     hr_match = re.search(r"(?:within|in|me|mein|under)\s*(\d{1,2})\s*(?:hr|hrs|hour|hours|ghante)\b", lower)
     if min_match:
         pickup_within_minutes = int(min_match.group(1))
@@ -97,14 +107,18 @@ def parse_whatsapp_message_rules(
         pickup_within_minutes = int(hr_match.group(1)) * 60
 
     prep_time_iso: str | None = prev.get("prep_time_iso")
-    clock_match = re.search(
-        r"(?:cooked(?:\s+at)?|made(?:\s+at)?|bana(?:\s+tha)?|ready(?:\s+at)?|baje|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?",
-        lower,
-    )
     ago_match = re.search(r"(\d{1,2})\s*(?:hr|hrs|hour|hours|ghante)\s*(?:ago|pehle)", lower)
     min_ago_match = re.search(r"(\d{1,3})\s*(?:min|mins|minute|minutes)\s*(?:ago|pehle)", lower)
+    clock_match = re.search(
+        r"(?:cooked(?:\s+at)?|made(?:\s+at)?|packed(?:\s+at)?|bana(?:\s+tha)?|ready(?:\s+at)?|baje|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?!\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|ghante))",
+        lower,
+    )
 
-    if clock_match:
+    if ago_match:
+        prep_time_iso = (now - timedelta(hours=int(ago_match.group(1)))).isoformat()
+    elif min_ago_match:
+        prep_time_iso = (now - timedelta(minutes=int(min_ago_match.group(1)))).isoformat()
+    elif clock_match:
         hour = int(clock_match.group(1))
         minute = int(clock_match.group(2)) if clock_match.group(2) else 0
         meridiem = clock_match.group(3)
@@ -117,10 +131,6 @@ def parse_whatsapp_message_rules(
             if dt > now + timedelta(minutes=15):
                 dt = dt - timedelta(days=1)
             prep_time_iso = dt.isoformat()
-    elif ago_match:
-        prep_time_iso = (now - timedelta(hours=int(ago_match.group(1)))).isoformat()
-    elif min_ago_match:
-        prep_time_iso = (now - timedelta(minutes=int(min_ago_match.group(1)))).isoformat()
     elif re.search(r"\b(just cooked|abhi bana|freshly cooked|abhi ready)\b", lower):
         prep_time_iso = (now - timedelta(minutes=10)).isoformat()
 
@@ -141,7 +151,9 @@ def parse_whatsapp_message_rules(
         storage_class = "HOT_HELD"
 
     location_label: str | None = prev.get("location_label")
-    loc_match = re.search(r"\b(?:at|from|location|pin|near|address)\s*[:\-]?\s*([A-Za-z0-9\s,.-]{4,50})", text, re.I)
+    loc_match = re.search(
+        r"\b(?:at|from|location|pin|near|address)\s*[:\-]?\s*([A-Za-z0-9\s,.-]{4,50})", text, re.I
+    )
     if re.search(r"\blocation sent\b|\bpin shared\b", lower):
         location_label = "Jaipur GPS Pin"
     elif loc_match:
@@ -224,6 +236,6 @@ async def extract_with_optional_gemini(
                         baseline.food_name = parsed["food_name"][:120]
                     if not baseline.location_label and isinstance(parsed.get("location_label"), str):
                         baseline.location_label = parsed["location_label"][:120]
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Optional Gemini extraction failed (%s); falling back to rules.", exc)
     return baseline

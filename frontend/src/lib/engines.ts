@@ -485,10 +485,19 @@ export function runSmartMatching(
   for (const candidate of scoredCandidates) {
     if (remainingBatch <= 0) break;
 
-    // Re-pick first transport that has capacity and fits remaining funds
-    const transportChoice = eligibleTransports
+    const desiredAmount = Math.min(remainingBatch, candidate.demand.remainingPortions);
+    // Prefer transport that can carry the full allocation, then lowest cost
+    const transportChoice = [...eligibleTransports]
       .filter((t) => t.estimatedRatePaise <= remainingFunds)
-      .sort((a, b) => a.estimatedRatePaise - b.estimatedRatePaise)[0];
+      .sort((a, b) => {
+        const aFits = a.maxPortions >= desiredAmount ? 0 : 1;
+        const bFits = b.maxPortions >= desiredAmount ? 0 : 1;
+        if (aFits !== bFits) return aFits - bFits;
+        if (a.estimatedRatePaise !== b.estimatedRatePaise) {
+          return a.estimatedRatePaise - b.estimatedRatePaise;
+        }
+        return b.maxPortions - a.maxPortions;
+      })[0];
 
     if (!transportChoice) {
       evaluations.push({
@@ -632,17 +641,17 @@ export function parseWhatsAppMessage(
   if (/\b(paneer|kheer|malai|rabri|dahi|curd|milk|cream|chicken|mutton|egg|fish|meat)\b/i.test(lower)) {
     category = "HIGH_RISK_COOKED";
     foodName = foodName ?? "Cooked High-Risk Dish (Dairy/Meat/Egg)";
-  } else if (/\b(packed|sealed|tetrapack|biscuit packet|meal box sealed)\b/i.test(lower)) {
-    category = "PACKAGED_SEALED";
-    foodName = foodName ?? "Packaged Sealed Meals";
-  } else if (/\b(bread|bun|pastry|cake|namkeen|samosa|kachori|biscuit|bakery|dry snack)\b/i.test(lower)) {
-    category = "BAKERY_DRY";
-    foodName = foodName ?? "Bakery / Dry Snacks";
   } else if (
     /\b(rice|chawal|dal|roti|chapati|sabzi|pulao|khichdi|thali|meals?|khana|bhojan)\b/i.test(lower)
   ) {
     category = "COOKED_STAPLES";
     foodName = foodName ?? "Cooked Vegetarian Meals (Dal/Rice/Roti)";
+  } else if (/\b(bread|bun|pastry|cake|namkeen|samosa|kachori|biscuit|bakery|dry snack)\b/i.test(lower)) {
+    category = category ?? "BAKERY_DRY";
+    foodName = foodName ?? "Bakery / Dry Snacks";
+  } else if (!category && /\b(sealed|tetrapack|biscuit packet|meal box sealed|packed)\b/i.test(lower)) {
+    category = "PACKAGED_SEALED";
+    foodName = foodName ?? "Packaged Sealed Meals";
   }
 
   // Pickup window extraction
@@ -657,13 +666,19 @@ export function parseWhatsAppMessage(
 
   // Cooked / prep time extraction (NEVER assume if absent!)
   let prepTimeIso = previousDraft?.prepTimeIso ?? null;
-  const timeClockMatch = lower.match(
-    /(?:cooked(?:\s+at)?|made(?:\s+at)?|bana(?:\s+tha)?|ready(?:\s+at)?|baje|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i
-  );
   const agoMatch = lower.match(/(\d{1,2})\s*(?:hr|hrs|hour|hours|ghante)\s*(?:ago|pehle)/i);
   const minAgoMatch = lower.match(/(\d{1,3})\s*(?:min|mins|minute|minutes)\s*(?:ago|pehle)/i);
+  const timeClockMatch = lower.match(
+    /(?:cooked(?:\s+at)?|made(?:\s+at)?|packed(?:\s+at)?|bana(?:\s+tha)?|ready(?:\s+at)?|baje|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?!\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|ghante))/i
+  );
 
-  if (timeClockMatch) {
+  if (agoMatch) {
+    const hrs = Number.parseInt(agoMatch[1], 10);
+    prepTimeIso = new Date(referenceNow.getTime() - hrs * 3_600_000).toISOString();
+  } else if (minAgoMatch) {
+    const mins = Number.parseInt(minAgoMatch[1], 10);
+    prepTimeIso = new Date(referenceNow.getTime() - mins * 60_000).toISOString();
+  } else if (timeClockMatch) {
     let hour = Number.parseInt(timeClockMatch[1], 10);
     const minute = timeClockMatch[2] ? Number.parseInt(timeClockMatch[2], 10) : 0;
     const meridiem = timeClockMatch[3]?.toLowerCase();
@@ -677,12 +692,6 @@ export function parseWhatsAppMessage(
       }
       prepTimeIso = dt.toISOString();
     }
-  } else if (agoMatch) {
-    const hrs = Number.parseInt(agoMatch[1], 10);
-    prepTimeIso = new Date(referenceNow.getTime() - hrs * 3_600_000).toISOString();
-  } else if (minAgoMatch) {
-    const mins = Number.parseInt(minAgoMatch[1], 10);
-    prepTimeIso = new Date(referenceNow.getTime() - mins * 60_000).toISOString();
   } else if (/\b(just cooked|abhi bana|freshly cooked|abhi ready)\b/i.test(lower)) {
     prepTimeIso = new Date(referenceNow.getTime() - 10 * 60_000).toISOString();
   }
@@ -709,7 +718,7 @@ export function parseWhatsAppMessage(
   // Location extraction
   let locationLabel = previousDraft?.locationLabel ?? null;
   const locMatch = text.match(
-    /\b(?:at|from|location|pin|near|address)\s*[:\-]?\s*([A-Za-z0-9\s,.-]{4,50})/i
+    /\b(?:at|from|location|pin|near|address)\s*[:-]?\s*([A-Za-z0-9\s,.-]{4,50})/i
   );
   if (/\blocation sent\b|\bpin shared\b/i.test(lower)) {
     locationLabel = "Jaipur GPS Pin (MI Road / Synthetic Demo)";

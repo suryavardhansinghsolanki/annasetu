@@ -6,6 +6,11 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.auth import (
     ActorContext,
     db_session,
@@ -34,10 +39,6 @@ from app.services.screening import (
     compute_spoilage_snapshot,
 )
 from app.services.whatsapp import extract_with_optional_gemini, verify_meta_webhook_signature
-from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
-from pydantic import BaseModel, Field
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 router = APIRouter(tags=["Events, WhatsApp, Funding, Passport & Impact"])
 
@@ -99,9 +100,15 @@ async def verify_whatsapp_webhook(
     hub_challenge: str = Query(default="", alias="hub.challenge"),
 ) -> Response:
     settings: Settings = request.app.state.settings
-    if hub_mode == "subscribe" and settings.META_WA_VERIFY_TOKEN and hub_verify_token == settings.META_WA_VERIFY_TOKEN:
+    if (
+        hub_mode == "subscribe"
+        and settings.META_WA_VERIFY_TOKEN
+        and hub_verify_token == settings.META_WA_VERIFY_TOKEN
+    ):
         return Response(content=hub_challenge, media_type="text/plain")
-    raise AppError(status_code=403, code="WEBHOOK_VERIFY_FAILED", message="Invalid Meta webhook verify token.")
+    raise AppError(
+        status_code=403, code="WEBHOOK_VERIFY_FAILED", message="Invalid Meta webhook verify token."
+    )
 
 
 @router.post("/whatsapp/webhook", summary="Receive WhatsApp food rescue message")
@@ -114,7 +121,9 @@ async def whatsapp_webhook(
     settings: Settings = request.app.state.settings
     raw_bytes = await request.body()
     if not verify_meta_webhook_signature(raw_bytes, x_hub_signature_256, settings.META_APP_SECRET):
-        raise AppError(status_code=403, code="INVALID_WEBHOOK_SIGNATURE", message="Webhook HMAC verification failed.")
+        raise AppError(
+            status_code=403, code="INVALID_WEBHOOK_SIGNATURE", message="Webhook HMAC verification failed."
+        )
 
     payload = await request.json()
     sender_phone = str(payload.get("sender_phone", "unknown-sender"))[:40]
@@ -206,12 +215,15 @@ async def get_passport(
         raise AppError(status_code=404, code="DONATION_NOT_FOUND", message="Batch not found.")
 
     allocs = list(session.execute(select(Allocation).where(Allocation.donation_id == donation.id)).scalars())
-    jobs = list(session.execute(select(TransportJob).where(TransportJob.donation_id == donation.id)).scalars())
+    jobs = list(
+        session.execute(select(TransportJob).where(TransportJob.donation_id == donation.id)).scalars()
+    )
 
-    authorised = actor.role in {"admin", "safety_reviewer"} or (
-        actor.organisation_id == donation.donor_org_id
-    ) or any(a.receiver_org_id == actor.organisation_id for a in allocs) or any(
-        j.driver_user_id == actor.user_id for j in jobs
+    authorised = (
+        actor.role in {"admin", "safety_reviewer"}
+        or (actor.organisation_id == donation.donor_org_id)
+        or any(a.receiver_org_id == actor.organisation_id for a in allocs)
+        or any(j.driver_user_id == actor.user_id for j in jobs)
     )
     if not authorised:
         raise AppError(
@@ -325,7 +337,9 @@ async def update_admin_rules(
     actor: ActorContext = Depends(require_roles("admin")),
     session: Session = Depends(db_session),
 ) -> dict[str, object]:
-    for row in session.execute(select(SafetyRuleConfigRecord).where(SafetyRuleConfigRecord.is_active.is_(True))).scalars():
+    for row in session.execute(
+        select(SafetyRuleConfigRecord).where(SafetyRuleConfigRecord.is_active.is_(True))
+    ).scalars():
         row.is_active = False
     rec = SafetyRuleConfigRecord(
         version=body.version,

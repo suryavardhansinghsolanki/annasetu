@@ -6,12 +6,13 @@ import hashlib
 import hmac
 from datetime import UTC, datetime, timedelta
 
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
 from app.db.models import Donation, FundPool, TransportCapacity
 from app.services.routing import GeoCoord, PickupDropTask, solve_multi_pickup_route
 from app.services.screening import compute_spoilage_snapshot
 from app.services.whatsapp import parse_whatsapp_message_rules
-from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 
 def _iso(delta_minutes: int) -> str:
@@ -168,7 +169,9 @@ def test_t05_no_funds_returns_409_no_negative_balance(
 ) -> None:
     with app.state.session_factory() as session:
         # Disable zero-cost volunteer so paid fallback is required, and set funds to 0
-        for t in session.execute(select(TransportCapacity).where(TransportCapacity.estimated_rate_paise == 0)).scalars():
+        for t in session.execute(
+            select(TransportCapacity).where(TransportCapacity.estimated_rate_paise == 0)
+        ).scalars():
             t.available = False
         for f in session.execute(select(FundPool)).scalars():
             f.available_paise = 0
@@ -241,7 +244,9 @@ def test_t07_t08_t09_t10_t11_t12_full_lifecycle_handover_recall_rbac_and_settlem
     tok2 = cancel.json()["issued_tokens_dev"][0]
 
     # Accept & verify Pickup OTP (T08)
-    assert client.post(f"/api/v1/jobs/{job2_id}/accept", headers=auth_headers["paid_driver"]).status_code == 200
+    assert (
+        client.post(f"/api/v1/jobs/{job2_id}/accept", headers=auth_headers["paid_driver"]).status_code == 200
+    )
     pickup_ok = client.post(
         f"/api/v1/jobs/{job2_id}/pickup",
         headers=auth_headers["paid_driver"],
@@ -373,7 +378,9 @@ def test_whatsapp_30_utterances_and_webhook_signature(client: TestClient) -> Non
     payload = b'{"sender_phone":"+919999999999","text":"We have 80 vegetarian meals available. Pickup within 45 minutes."}'
     sig = "sha256=" + hmac.new(app_secret.encode(), payload, hashlib.sha256).hexdigest()
 
-    bad = client.post("/api/v1/whatsapp/webhook", content=payload, headers={"X-Hub-Signature-256": "sha256=bad"})
+    bad = client.post(
+        "/api/v1/whatsapp/webhook", content=payload, headers={"X-Hub-Signature-256": "sha256=bad"}
+    )
     assert bad.status_code == 403
 
     good = client.post("/api/v1/whatsapp/webhook", content=payload, headers={"X-Hub-Signature-256": sig})
@@ -384,35 +391,68 @@ def test_whatsapp_30_utterances_and_webhook_signature(client: TestClient) -> Non
 
 def test_multi_pickup_route_and_timer_transitions() -> None:
     now = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
-    assert compute_spoilage_snapshot(
-        prep_at=now - timedelta(minutes=30),
-        declared_use_by=now + timedelta(minutes=210),
-        category="COOKED_STAPLES",
-        now=now,
-    ).state == "GREEN"
-    assert compute_spoilage_snapshot(
-        prep_at=now - timedelta(minutes=140),
-        declared_use_by=now + timedelta(minutes=100),
-        category="COOKED_STAPLES",
-        now=now,
-    ).state == "AMBER"
-    assert compute_spoilage_snapshot(
-        prep_at=now - timedelta(minutes=200),
-        declared_use_by=now + timedelta(minutes=40),
-        category="COOKED_STAPLES",
-        now=now,
-    ).state == "RED"
-    assert compute_spoilage_snapshot(
-        prep_at=now - timedelta(minutes=250),
-        declared_use_by=now - timedelta(minutes=10),
-        category="COOKED_STAPLES",
-        now=now,
-    ).state == "EXPIRED"
+    assert (
+        compute_spoilage_snapshot(
+            prep_at=now - timedelta(minutes=30),
+            declared_use_by=now + timedelta(minutes=210),
+            category="COOKED_STAPLES",
+            now=now,
+        ).state
+        == "GREEN"
+    )
+    assert (
+        compute_spoilage_snapshot(
+            prep_at=now - timedelta(minutes=140),
+            declared_use_by=now + timedelta(minutes=100),
+            category="COOKED_STAPLES",
+            now=now,
+        ).state
+        == "AMBER"
+    )
+    assert (
+        compute_spoilage_snapshot(
+            prep_at=now - timedelta(minutes=200),
+            declared_use_by=now + timedelta(minutes=40),
+            category="COOKED_STAPLES",
+            now=now,
+        ).state
+        == "RED"
+    )
+    assert (
+        compute_spoilage_snapshot(
+            prep_at=now - timedelta(minutes=250),
+            declared_use_by=now - timedelta(minutes=10),
+            category="COOKED_STAPLES",
+            now=now,
+        ).state
+        == "EXPIRED"
+    )
 
     tasks = [
-        PickupDropTask("t1", "VEG", 80, GeoCoord(26.9154, 75.8065, "Hotel 1"), GeoCoord(26.8832, 75.8035, "Shelter A"), 180),
-        PickupDropTask("t2", "VEG", 35, GeoCoord(26.8691, 75.7963, "Cafeteria 2"), GeoCoord(26.8832, 75.8035, "Shelter A"), 160),
-        PickupDropTask("t3", "VEG", 60, GeoCoord(26.8549, 75.8141, "Wedding 3"), GeoCoord(26.9225, 75.7999, "Shelter B"), 200),
+        PickupDropTask(
+            "t1",
+            "VEG",
+            80,
+            GeoCoord(26.9154, 75.8065, "Hotel 1"),
+            GeoCoord(26.8832, 75.8035, "Shelter A"),
+            180,
+        ),
+        PickupDropTask(
+            "t2",
+            "VEG",
+            35,
+            GeoCoord(26.8691, 75.7963, "Cafeteria 2"),
+            GeoCoord(26.8832, 75.8035, "Shelter A"),
+            160,
+        ),
+        PickupDropTask(
+            "t3",
+            "VEG",
+            60,
+            GeoCoord(26.8549, 75.8141, "Wedding 3"),
+            GeoCoord(26.9225, 75.7999, "Shelter B"),
+            200,
+        ),
     ]
     res = solve_multi_pickup_route(
         start=GeoCoord(26.9124, 75.7873, "Depot"),

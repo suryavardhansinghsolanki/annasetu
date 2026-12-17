@@ -12,14 +12,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from app.core.config import Settings
-from app.core.errors import AppError
-from app.db.models import Membership, User
-from app.db.session import get_db_session
 from fastapi import Depends, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.core.errors import AppError
+from app.db.models import Membership, User
+from app.db.session import get_db_session
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 _RATE_BUCKETS: dict[str, list[float]] = defaultdict(list)

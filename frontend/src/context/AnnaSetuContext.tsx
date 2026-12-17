@@ -761,7 +761,7 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
     setJobs((prev) => [
       replacementJob,
       ...prev.map((j) =>
-        j.id === jobId ? { ...j, status: "CANCELLED", cancellationReason: reason } : j
+        j.id === jobId ? { ...j, status: "CANCELLED" as const, cancellationReason: reason } : j
       ),
     ]);
 
@@ -1072,6 +1072,7 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAnnaSetu(): AnnaSetuContextValue {
   const ctx = useContext(AnnaSetuContext);
   if (!ctx) {

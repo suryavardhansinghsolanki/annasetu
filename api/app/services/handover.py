@@ -5,6 +5,10 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from fastapi import status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.auth import verify_secret_token
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -16,9 +20,6 @@ from app.db.models import (
     PassportEvent,
     TransportJob,
 )
-from fastapi import status
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 
 def _consume_token(
@@ -192,9 +193,7 @@ def process_delivery_handover(
     donation = session.get(Donation, job.donation_id)
     if donation is not None:
         sibling_allocs = list(
-            session.execute(
-                select(Allocation).where(Allocation.donation_id == donation.id)
-            ).scalars()
+            session.execute(select(Allocation).where(Allocation.donation_id == donation.id)).scalars()
         )
         all_delivered = all(a.status == "DELIVERED" for a in sibling_allocs)
         any_partial = any(a.residual_portions > 0 for a in sibling_allocs)

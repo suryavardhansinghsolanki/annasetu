@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass
 
 import httpx
+
 from app.core.config import Settings
 
 logger = logging.getLogger("annasetu.otp")

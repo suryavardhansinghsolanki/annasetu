@@ -50,8 +50,15 @@ def upgrade() -> None:
     op.create_table(
         "memberships",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
-        sa.Column("user_id", sa.Uuid(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("organisation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "user_id", sa.Uuid(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+        ),
+        sa.Column(
+            "organisation_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("organisations.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("role", sa.String(length=40), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("user_id", "organisation_id", name="uq_user_org"),
@@ -69,7 +76,13 @@ def upgrade() -> None:
     op.create_table(
         "donor_profiles",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
-        sa.Column("organisation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False, unique=True),
+        sa.Column(
+            "organisation_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("organisations.id", ondelete="CASCADE"),
+            nullable=False,
+            unique=True,
+        ),
         sa.Column("reliability_score", sa.Float(), nullable=False),
         sa.Column("violations_count", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("normal_max_portions", sa.Integer(), nullable=False, server_default="500"),
@@ -120,7 +133,12 @@ def upgrade() -> None:
     op.create_table(
         "screening_results",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
-        sa.Column("donation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("donations.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "donation_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("donations.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("rule_version", sa.String(length=80), nullable=False),
         sa.Column("decision", sa.String(length=48), nullable=False),
         sa.Column("reason_codes", sa.JSON(), nullable=False),
@@ -130,7 +148,12 @@ def upgrade() -> None:
     op.create_table(
         "safety_reviews",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
-        sa.Column("donation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("donations.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "donation_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("donations.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("reviewer_user_id", sa.Uuid(as_uuid=True), sa.ForeignKey("users.id"), nullable=False),
         sa.Column("decision", sa.String(length=32), nullable=False),
         sa.Column("note", sa.Text(), nullable=False),
@@ -140,7 +163,12 @@ def upgrade() -> None:
     op.create_table(
         "checkpoints",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
-        sa.Column("donation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("donations.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "donation_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("donations.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("actor_user_id", sa.Uuid(as_uuid=True), sa.ForeignKey("users.id"), nullable=False),
         sa.Column("stage", sa.String(length=24), nullable=False),
         sa.Column("measured_celsius", sa.Float(), nullable=False),
@@ -150,7 +178,9 @@ def upgrade() -> None:
     op.create_table(
         "demands",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
-        sa.Column("receiver_org_id", sa.Uuid(as_uuid=True), sa.ForeignKey("organisations.id"), nullable=False),
+        sa.Column(
+            "receiver_org_id", sa.Uuid(as_uuid=True), sa.ForeignKey("organisations.id"), nullable=False
+        ),
         sa.Column("is_community_fridge", sa.Boolean(), nullable=False),
         sa.Column("accepted_dietary", sa.JSON(), nullable=False),
         sa.Column("excluded_allergens", sa.JSON(), nullable=False),
@@ -193,7 +223,9 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column("donation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("donations.id"), nullable=False),
         sa.Column("demand_id", sa.Uuid(as_uuid=True), sa.ForeignKey("demands.id"), nullable=False),
-        sa.Column("receiver_org_id", sa.Uuid(as_uuid=True), sa.ForeignKey("organisations.id"), nullable=False),
+        sa.Column(
+            "receiver_org_id", sa.Uuid(as_uuid=True), sa.ForeignKey("organisations.id"), nullable=False
+        ),
         sa.Column("allocated_portions", sa.Integer(), nullable=False),
         sa.Column("delivered_portions", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("residual_portions", sa.Integer(), nullable=False, server_default="0"),
@@ -211,7 +243,12 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column("allocation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("allocations.id"), nullable=False),
         sa.Column("donation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("donations.id"), nullable=False),
-        sa.Column("transport_capacity_id", sa.Uuid(as_uuid=True), sa.ForeignKey("transport_capacity.id"), nullable=False),
+        sa.Column(
+            "transport_capacity_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("transport_capacity.id"),
+            nullable=False,
+        ),
         sa.Column("driver_user_id", sa.Uuid(as_uuid=True), sa.ForeignKey("users.id"), nullable=False),
         sa.Column("distance_km", sa.Float(), nullable=False),
         sa.Column("eta_minutes", sa.Integer(), nullable=False),
@@ -226,7 +263,9 @@ def upgrade() -> None:
     op.create_table(
         "handoff_tokens",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
-        sa.Column("job_id", sa.Uuid(as_uuid=True), sa.ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "job_id", sa.Uuid(as_uuid=True), sa.ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False
+        ),
         sa.Column("purpose", sa.String(length=24), nullable=False),
         sa.Column("token_hash", sa.String(length=128), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
