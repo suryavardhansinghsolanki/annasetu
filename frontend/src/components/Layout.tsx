@@ -1,15 +1,19 @@
-import { useState, type ReactNode } from "react";
-import { NavLink, useNavigate, useLocation } from "react-router-dom";
+import { useState, useEffect, type ReactNode } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  AlertTriangle,
+  Bell,
+  Search,
+  ChevronRight,
+  ChevronDown,
+  PanelLeft,
+  Ellipsis,
+  House,
+  Info,
   BarChart3,
   CalendarHeart,
   Coins,
   Database,
-  Languages,
-  LogIn,
   LogOut,
-  Menu,
   MessageCircle,
   PackagePlus,
   QrCode,
@@ -20,13 +24,18 @@ import {
   UserCheck,
   Utensils,
   WifiOff,
-  X,
 } from "lucide-react";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
-import { canAccessPath } from "../lib/rbac";
+import { canAccessPath, getDefaultHomeForRole } from "../lib/rbac";
+
+import { Brand, Preferences } from "./Brand";
+import { Button, Badge, Modal, Drawer, Input, EmptyState, Toast } from "./ui";
+import { StatusPill } from "./StatusPill";
+import "./shell.css";
 
 const NAV_ITEMS = [
-  { to: "/", labelEn: "Home", labelHi: "होम", icon: ShieldCheck },
+  { to: "/", labelEn: "Home", labelHi: "होम", icon: House },
+  { to: "/admin", labelEn: "Admin", labelHi: "एडमिन", icon: UserCheck },
   { to: "/donor", labelEn: "Donor", labelHi: "दानदाता", icon: PackagePlus },
   { to: "/safety", labelEn: "Safety", labelHi: "सुरक्षा", icon: ShieldAlert },
   { to: "/receiver", labelEn: "Receiver", labelHi: "प्राप्तकर्ता", icon: Utensils },
@@ -37,215 +46,320 @@ const NAV_ITEMS = [
   { to: "/events", labelEn: "Events", labelHi: "इवेंट", icon: CalendarHeart },
   { to: "/whatsapp", labelEn: "WhatsApp", labelHi: "व्हाट्सएप", icon: MessageCircle },
   { to: "/sponsor", labelEn: "Sponsor", labelHi: "फंडिंग", icon: Coins },
+  { to: "/about", labelEn: "About", labelHi: "परिचय", icon: Info },
   { to: "/impact", labelEn: "Impact", labelHi: "प्रभाव", icon: BarChart3 },
-  { to: "/admin", labelEn: "Admin", labelHi: "एडमिन", icon: UserCheck },
 ] as const;
+
+type Panel = "profile" | "inbox" | "menu" | "search" | null;
 
 export function Layout({ children }: { children: ReactNode }) {
   const {
     locale,
-    toggleLocale,
+    activeRole,
+    isAuthenticated,
+    approvalStatus,
+    currentUserName,
+    currentUserEmail,
+    emailVerified,
+    backendConnected,
+    healthLoading,
+    refreshBackendHealth,
     lowDataMode,
     toggleLowDataMode,
-    isAuthenticated,
-    activeRole,
     logout,
-    backendConnected,
+    auditEvents,
   } = useAnnaSetu();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const navigate = useNavigate();
-
-  const {pathname}=useLocation()
-  if(pathname==="/auth") return <>{children}</>
-  const visibleNavItems = NAV_ITEMS.filter((item) =>
-    canAccessPath(isAuthenticated, activeRole, item.to)
+  const { pathname } = useLocation(),
+    navigate = useNavigate();
+  const [panel, setPanel] = useState<Panel>(null),
+    [q, setQ] = useState(""),
+    [compact, collapse] = useState(false);
+  const hi = locale === "hi",
+    t = (en: string, hindi: string) => (hi ? hindi : en);
+  const home = getDefaultHomeForRole(activeRole);
+  const allowed = NAV_ITEMS.filter((i) => canAccessPath(isAuthenticated, activeRole, i.to));
+  const portal = allowed.filter((i) => !["/", "/about", "/impact"].includes(i.to));
+  const publicItems = allowed.filter((i) => !portal.includes(i));
+  const current = allowed.find(
+    (i) => i.to === pathname || (pathname.startsWith("/passport/") && i.to === "/passport"),
   );
-
+  const close = () => setPanel(null);
+  useEffect(() => {
+    setPanel(null);
+    setQ("");
+  }, [pathname]);
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const shortcut = (e: KeyboardEvent) => {
+      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setPanel("search");
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [isAuthenticated]);
+  if (pathname === "/auth") return <>{children}</>;
+  const label = (item: (typeof allowed)[number]) => t(item.labelEn, item.labelHi);
+  const links = (items: typeof allowed, short = false) =>
+    items.map((i) => (
+      <NavLink
+        key={i.to}
+        end={i.to === "/"}
+        to={i.to}
+        onClick={close}
+        title={label(i)}
+        aria-label={label(i)}
+      >
+        <i.icon size={19} aria-hidden />
+        {!short && <span>{label(i)}</span>}
+      </NavLink>
+    ));
+  const groups = (short = false) => (
+    <>
+      <div className="side-label">{!short && t("Workspace", "कार्यस्थल")}</div>
+      {links(portal, short)}
+      <div className="side-label">{!short && t("Community", "समुदाय")}</div>
+      {links(publicItems, short)}
+    </>
+  );
+  const role = activeRole.replace("_", " ");
+  const recent = auditEvents
+    .filter((e) => e.actor === currentUserEmail && e.role === activeRole)
+    .slice(0, 12);
+  const results = allowed.filter((i) =>
+    (i.labelEn + " " + i.labelHi).toLowerCase().includes(q.toLowerCase().trim()),
+  );
+  const signOut = async () => {
+    await logout();
+    close();
+    navigate("/auth");
+  };
+  const lowData = (
+    <Button
+      variant="ghost"
+      aria-pressed={lowDataMode}
+      title="Toggle low-data mode"
+      onClick={toggleLowDataMode}
+    >
+      <WifiOff />
+      {t("Low data", "कम डेटा")} · {lowDataMode ? t("On", "चालू") : t("Off", "बंद")}
+    </Button>
+  );
+  const tabs =
+    portal.length >= 4
+      ? portal.slice(0, 4)
+      : [...portal, ...publicItems.filter((i) => i.to === "/impact")];
   return (
-    <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900">
-      <header className="sticky top-0 z-30 border-b border-emerald-900/15 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label="Toggle navigation menu"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 bg-stone-50 text-stone-800 lg:hidden"
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-            <NavLink to="/" className="flex min-h-[44px] items-center gap-2 min-w-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-800 text-emerald-100">
-                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <span className="block truncate text-base font-bold text-brand-900 sm:text-lg">
-                  {locale === "hi" ? "अन्नसेतु (AnnaSetu)" : "AnnaSetu"}
-                </span>
-                <span className="hidden text-[11px] text-stone-500 sm:block">
-                  {backendConnected ? "Local API Connected" : "Local Sandbox Mode"}
-                  {isAuthenticated ? ` · Signed in: ${activeRole}` : " · Guest"}
-                </span>
-              </div>
-            </NavLink>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {isAuthenticated ? (
-              <div className="flex items-center gap-1.5">
-                <span className="hidden rounded-xl border border-brand-700/30 bg-brand-50 px-2.5 py-2 text-xs font-bold text-brand-900 sm:inline-flex">
-                  Role: {activeRole}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void (async () => {
-                      await logout();
-                      navigate("/auth");
-                    })();
-                  }}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-800 hover:bg-stone-100"
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Switch / Logout</span>
-                </button>
-              </div>
-            ) : (
-              <NavLink
-                to="/auth"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-brand-800 px-3 text-xs font-bold text-white hover:bg-brand-900"
-              >
-                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Role Login</span>
-              </NavLink>
-            )}
-
-            <button
-              type="button"
-              onClick={toggleLowDataMode}
-              title="Toggle low-data mode"
-              className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition ${
-                lowDataMode
-                  ? "border-amber-400 bg-amber-50 text-amber-900"
-                  : "border-stone-200 bg-stone-50 text-stone-700"
-              }`}
-            >
-              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{lowDataMode ? "Low Data ON" : "Low Data"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleLocale}
-              aria-label={locale === "en" ? "Switch language to Hindi" : "Switch language to English"}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-brand-800/20 bg-brand-50 px-3 text-xs font-semibold text-brand-900 hover:bg-brand-100"
-            >
-              <Languages className="h-4 w-4 text-brand-800" aria-hidden="true" />
-              <span>{locale === "en" ? "हिंदी" : "English"}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Role-Scoped Desktop Nav */}
-        <nav
-          aria-label="Main navigation"
-          className="hidden border-t border-stone-100 bg-stone-50/70 lg:block"
-        >
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-1 px-4 py-1.5">
-            {visibleNavItems.map(({ to, labelEn, labelHi, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === "/"}
-                className={({ isActive }) =>
-                  `inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                    isActive
-                      ? "bg-brand-800 text-white shadow-sm"
-                      : "text-stone-700 hover:bg-stone-200/70"
-                  }`
-                }
-              >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{locale === "hi" ? labelHi : labelEn}</span>
-              </NavLink>
-            ))}
-          </div>
-        </nav>
-
-        {/* Role-Scoped Mobile Drawer */}
-        {mobileMenuOpen && (
-          <nav
-            aria-label="Mobile navigation"
-            className="border-t border-stone-200 bg-white px-3 py-3 lg:hidden"
-          >
-            <div className="mb-2.5 flex items-center justify-between rounded-xl bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-800">
-              <span>{isAuthenticated ? `Signed in: ${activeRole}` : "Not signed in (Guest)"}</span>
-              <NavLink
-                to="/auth"
-                onClick={() => setMobileMenuOpen(false)}
-                className="font-bold text-brand-800 underline"
-              >
-                {isAuthenticated ? "Switch Role" : "Sign In"}
-              </NavLink>
+    <div className={isAuthenticated ? "shell" + (compact ? " compact" : "") : "public-shell"}>
+      <a href="#main" className="skip">
+        {t("Skip to content", "सामग्री पर जाएँ")}
+      </a>
+      {isAuthenticated ? (
+        <header>
+          <div className="rail">
+            <div className="rail-logo">
+              <Brand />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {visibleNavItems.map(({ to, labelEn, labelHi, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={to === "/"}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs font-semibold ${
-                      isActive
-                        ? "bg-brand-800 text-white"
-                        : "border border-stone-200 bg-stone-50 text-stone-800"
-                    }`
-                  }
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{locale === "hi" ? labelHi : labelEn}</span>
-                </NavLink>
-              ))}
+            <nav aria-label="Main navigation">{groups(compact)}</nav>
+            <button
+              className="rail-end"
+              aria-label="Switch / Logout"
+              onClick={signOut}
+              title="Switch / Logout"
+            >
+              <LogOut size={19} />
+              {!compact && t("Log out", "लॉग आउट")}
+            </button>
+          </div>
+          <div className="topbar">
+            <Button
+              className="rail-toggle"
+              variant="ghost"
+              aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => collapse(!compact)}
+            >
+              <PanelLeft />
+            </Button>
+            <Link className="mini-logo" to={home} aria-label="Dashboard">
+              <House />
+            </Link>
+            <button className="finder" aria-label="Search pages" onClick={() => setPanel("search")}>
+              <Search size={18} />
+              <span>{t("Search pages", "पेज खोजें")}</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <div className="bar-actions">
+              <Preferences />
+              <Button variant="ghost" aria-label="Notifications" onClick={() => setPanel("inbox")}>
+                <Bell />
+              </Button>
+              <button
+                className="profile"
+                onClick={() => setPanel("profile")}
+                aria-label="Profile and settings"
+                aria-expanded={panel === "profile"}
+              >
+                <b>
+                  {currentUserName
+                    .split(" ")
+                    .slice(0, 2)
+                    .map((s) => s[0])
+                    .join("")
+                    .toUpperCase()}
+                </b>
+                <span>
+                  <strong>{currentUserName.split(" ")[0]}</strong>
+                  <Badge tone="success">{role}</Badge>
+                </span>
+                <ChevronDown size={16} />
+              </button>
             </div>
+          </div>
+          <nav className="bottom-tabs" aria-label="Mobile navigation">
+            {links(tabs)}
+            <button onClick={() => setPanel("menu")}>
+              <Ellipsis size={20} />
+              {t("More", "और")}
+            </button>
           </nav>
+        </header>
+      ) : (
+        <header className="guest-bar">
+          <Brand />
+          <nav aria-label="Public pages">{links(publicItems)}</nav>
+          <div className="bar-actions">
+            <Preferences />
+            <Link to="/auth" className="btn primary">
+              {t("Login", "लॉगिन")}
+            </Link>
+          </div>
+        </header>
+      )}
+      <main id="main" className={isAuthenticated ? "workspace" : "guest-main"} tabIndex={-1}>
+        {isAuthenticated && current && (
+          <div className="crumb">
+            <Link to={home}>{t("Workspace", "कार्यस्थल")}</Link>
+            <ChevronRight size={14} />
+            <span aria-current="page">{label(current)}</span>
+          </div>
         )}
-      </header>
-
-      {/* Mandatory Safety & Honesty Guardrail Bar */}
-      <div className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-        <div className="mx-auto flex max-w-7xl items-start gap-2">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-          <p className="leading-snug">
-            {locale === "hi"
-              ? "यह प्रणाली बैक्टीरिया की जांच नहीं करती और न ही भोजन की गुणवत्ता प्रमाणित करती है। यह जोखिम को चिह्नित करती है और अधूरे या असुरक्षित दान को रोकती है। सभी प्री-सीडेड डेमो रिकॉर्ड [SYNTHETIC DEMO] हैं।"
-              : "This system does not detect bacteria or certify food quality. It flags risk and blocks incomplete or unsafe donations. Pre-seeded pilot records are labelled [SYNTHETIC DEMO]."}
-          </p>
-        </div>
-      </div>
-
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-4 sm:py-7">
         {children}
       </main>
-
-      <footer className="border-t border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-stone-600 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="site-footer">
+        <div>
+          <ShieldCheck size={19} />
           <p>
-            Beneficiaries never pay. No 80G tax exemption claims. Pilot use requires FSSAI 2019 &amp; legal review.
+            {hi
+              ? "यह प्रणाली बैक्टीरिया की जांच नहीं करती और न ही भोजन की गुणवत्ता प्रमाणित करती है। यह जोखिम को चिह्नित करती है और अधूरे या असुरक्षित दान को रोकती है।"
+              : "This system does not detect bacteria or certify food quality. It flags risk and blocks incomplete or unsafe donations."}{" "}
+            {t(
+              "Pre-seeded records are labelled [SYNTHETIC DEMO].",
+              "पहले से भरे रिकॉर्ड [SYNTHETIC DEMO] हैं।",
+            )}
           </p>
-          <div className="flex flex-wrap gap-3 font-medium">
-            <NavLink to="/auth" className="hover:text-brand-800 underline">
-              Role Login / Onboard
-            </NavLink>
-            <NavLink to="/impact" className="hover:text-brand-800 underline">
-              Public Impact
-            </NavLink>
-            <NavLink to="/about" className="hover:text-brand-800 underline">
-              Safety &amp; Privacy
-            </NavLink>
+        </div>
+        <div className="row">
+          <small>
+            {t(
+              "Beneficiaries never pay. No 80G tax claims. Pilot use requires FSSAI 2019 and legal review.",
+              "लाभार्थियों से कोई शुल्क नहीं। 80G का दावा नहीं। पायलट के लिए FSSAI 2019 और कानूनी समीक्षा आवश्यक है।",
+            )}
+          </small>
+          <div className="actions">
+            <Link to="/about">{t("Safety & privacy", "सुरक्षा और गोपनीयता")}</Link>
+            <Link to="/impact">{t("Impact", "प्रभाव")}</Link>
+            {!isAuthenticated && lowData}
           </div>
         </div>
       </footer>
+      {isAuthenticated && panel === "menu" && (
+        <Drawer title={t("Navigation", "नेविगेशन")} onClose={close}>
+          <nav className="menu-list">{groups()}</nav>
+          <Button variant="secondary" onClick={signOut}>
+            {t("Log out", "लॉग आउट")}
+          </Button>
+        </Drawer>
+      )}
+      {isAuthenticated && panel === "search" && (
+        <Modal title={t("Search pages", "पेज खोजें")} onClose={close}>
+          <Input
+            autoFocus
+            label={t("Page name", "पेज का नाम")}
+            icon={Search}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && results.length) {
+                navigate(results[0].to);
+                close();
+              }
+            }}
+          />
+          {results.length ? (
+            <nav className="menu-list">{links(results)}</nav>
+          ) : (
+            <EmptyState title={t("No pages found", "कोई पेज नहीं मिला")}>
+              {t("Try a shorter name.", "छोटा नाम आज़माएँ।")}
+            </EmptyState>
+          )}
+        </Modal>
+      )}
+      {isAuthenticated && panel === "profile" && (
+        <Drawer title={t("Profile & settings", "प्रोफ़ाइल और सेटिंग्स")} onClose={close}>
+          <div>
+            <h3>{currentUserName}</h3>
+            <p className="muted">{currentUserEmail}</p>
+          </div>
+          <div className="actions">
+            <Badge tone="info">{role}</Badge>
+            <StatusPill status={approvalStatus} />
+            <StatusPill status={emailVerified ? "VERIFIED" : "UNVERIFIED"} />
+          </div>
+          <div className="row">
+            <h3>{t("Preferences", "पसंद")}</h3>
+            <Preferences />
+          </div>
+          {lowData}
+          <Link to="/auth" className="btn secondary">
+            {t("Account details", "खाते का विवरण")}
+          </Link>
+          <Button onClick={signOut}>
+            <LogOut />
+            {t("Log out", "लॉग आउट")}
+          </Button>
+        </Drawer>
+      )}
+      {isAuthenticated && panel === "inbox" && (
+        <Drawer title={t("Notifications", "सूचनाएँ")} onClose={close}>
+          {!backendConnected && !healthLoading && (
+            <Toast tone="warning">
+              {t("Server unavailable.", "सर्वर उपलब्ध नहीं है।")}{" "}
+              <button className="underline" onClick={() => void refreshBackendHealth()}>
+                {t("Retry", "पुनः प्रयास करें")}
+              </button>
+            </Toast>
+          )}
+          {approvalStatus !== "APPROVED" && (
+            <Toast tone="warning">
+              {t("Account status", "खाता स्थिति")} · {approvalStatus}
+            </Toast>
+          )}
+          {recent.length ? (
+            recent.map((e) => (
+              <div className="card" key={e.id}>
+                <strong>{e.action.replaceAll("_", " ")}</strong>
+                <p>{e.detail}</p>
+                <small>{new Date(e.timestampIso).toLocaleString(hi ? "hi-IN" : "en-IN")}</small>
+              </div>
+            ))
+          ) : (
+            <EmptyState title={t("No recent activity", "कोई नई गतिविधि नहीं")} icon={Bell}>
+              {t("Your local activity will appear here.", "आपकी गतिविधि यहाँ दिखेगी।")}
+            </EmptyState>
+          )}
+        </Drawer>
+      )}
     </div>
   );
 }

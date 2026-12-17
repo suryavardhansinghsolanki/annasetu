@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Skeleton } from "./components/ui";
 import { Layout } from "./components/Layout";
 import { RoleGuard } from "./components/RoleGuard";
 import { AnnaSetuProvider } from "./context/AnnaSetuContext";
@@ -7,43 +8,43 @@ import { LandingPage } from "./pages/LandingPage";
 
 const AboutPage = lazy(() => import("./pages/AboutPage").then((m) => ({ default: m.AboutPage })));
 const AdminConsolePage = lazy(() =>
-  import("./pages/AdminConsolePage").then((m) => ({ default: m.AdminConsolePage }))
+  import("./pages/AdminConsolePage").then((m) => ({ default: m.AdminConsolePage })),
 );
 const AuthOnboardingPage = lazy(() =>
-  import("./pages/AuthOnboardingPage").then((m) => ({ default: m.AuthOnboardingPage }))
+  import("./pages/AuthOnboardingPage").then((m) => ({ default: m.AuthOnboardingPage })),
 );
 const DonorDashboardPage = lazy(() =>
-  import("./pages/DonorDashboardPage").then((m) => ({ default: m.DonorDashboardPage }))
+  import("./pages/DonorDashboardPage").then((m) => ({ default: m.DonorDashboardPage })),
 );
 const EventModePage = lazy(() =>
-  import("./pages/EventModePage").then((m) => ({ default: m.EventModePage }))
+  import("./pages/EventModePage").then((m) => ({ default: m.EventModePage })),
 );
 const MatchingEnginePage = lazy(() =>
-  import("./pages/MatchingEnginePage").then((m) => ({ default: m.MatchingEnginePage }))
+  import("./pages/MatchingEnginePage").then((m) => ({ default: m.MatchingEnginePage })),
 );
 const PassportHandoverPage = lazy(() =>
-  import("./pages/PassportHandoverPage").then((m) => ({ default: m.PassportHandoverPage }))
+  import("./pages/PassportHandoverPage").then((m) => ({ default: m.PassportHandoverPage })),
 );
 const PublicImpactPage = lazy(() =>
-  import("./pages/PublicImpactPage").then((m) => ({ default: m.PublicImpactPage }))
+  import("./pages/PublicImpactPage").then((m) => ({ default: m.PublicImpactPage })),
 );
 const ReceiverDashboardPage = lazy(() =>
-  import("./pages/ReceiverDashboardPage").then((m) => ({ default: m.ReceiverDashboardPage }))
+  import("./pages/ReceiverDashboardPage").then((m) => ({ default: m.ReceiverDashboardPage })),
 );
 const RouteMapPage = lazy(() =>
-  import("./pages/RouteMapPage").then((m) => ({ default: m.RouteMapPage }))
+  import("./pages/RouteMapPage").then((m) => ({ default: m.RouteMapPage })),
 );
 const SafetyReviewPage = lazy(() =>
-  import("./pages/SafetyReviewPage").then((m) => ({ default: m.SafetyReviewPage }))
+  import("./pages/SafetyReviewPage").then((m) => ({ default: m.SafetyReviewPage })),
 );
 const SponsorPortalPage = lazy(() =>
-  import("./pages/SponsorPortalPage").then((m) => ({ default: m.SponsorPortalPage }))
+  import("./pages/SponsorPortalPage").then((m) => ({ default: m.SponsorPortalPage })),
 );
 const VolunteerTransportPage = lazy(() =>
-  import("./pages/VolunteerTransportPage").then((m) => ({ default: m.VolunteerTransportPage }))
+  import("./pages/VolunteerTransportPage").then((m) => ({ default: m.VolunteerTransportPage })),
 );
 const WhatsAppAssistantPage = lazy(() =>
-  import("./pages/WhatsAppAssistantPage").then((m) => ({ default: m.WhatsAppAssistantPage }))
+  import("./pages/WhatsAppAssistantPage").then((m) => ({ default: m.WhatsAppAssistantPage })),
 );
 
 function ScrollToTop() {
@@ -60,13 +61,7 @@ export function App() {
       <ScrollToTop />
       <AnnaSetuProvider>
         <Layout>
-          <Suspense
-            fallback={
-              <div className="rounded-2xl border border-stone-200 bg-white p-6 text-sm text-stone-600">
-                Loading view...
-              </div>
-            }
-          >
+          <Suspense fallback={<Skeleton />}>
             <RoleGuard>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
