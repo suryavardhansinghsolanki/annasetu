@@ -67,24 +67,32 @@ def main() -> int:
         env=env,
         check=True,
     )
+    seed_env = env.copy()
+    seed_env["PYTHONPATH"] = f"{ROOT};{ROOT / 'api'}"
+    subprocess.run(
+        [VENV_PYTHON, "-m", "db.seed.jaipur_seed"],
+        cwd=ROOT,
+        env=seed_env,
+        check=True,
+    )
 
     api_proc = subprocess.Popen(
         [VENV_PYTHON, "-m", "uvicorn", "app.main:app", "--app-dir", "api", "--host", "127.0.0.1", "--port", "8000"],
         cwd=ROOT,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     web_proc = subprocess.Popen(
         [NPM_CMD, "--prefix", "frontend", "run", "preview", "--", "--host", "127.0.0.1", "--port", "4173"],
         cwd=ROOT,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
 
     try:
-        wait_http("http://127.0.0.1:8000/health")
+        wait_http("http://127.0.0.1:8000/api/v1/health")
         wait_http("http://127.0.0.1:4173/")
 
         with sync_playwright() as p:
@@ -107,8 +115,9 @@ def main() -> int:
 
             attach_listeners(page)
 
-            page.goto("http://127.0.0.1:4173/", wait_until="networkidle")
+            page.goto("http://127.0.0.1:4173/", wait_until="domcontentloaded")
             assert "AnnaSetu" in page.title()
+            page.locator("h1").wait_for(timeout=15000)
             assert page.locator("h1").count() == 1
             page.get_by_text("Operational", exact=True).wait_for(timeout=15000)
 
@@ -145,8 +154,8 @@ def main() -> int:
             page.get_by_text("Append-Only Digital Food Passport Timeline").wait_for(timeout=5000)
             page.get_by_text("DRIVER_CANCELLED_REPLANNED").first.wait_for(timeout=5000)
 
-            # Verify browser refresh (F5) preserves local state cleanly
-            page.reload(wait_until="networkidle")
+            # Verify browser refresh (F5) preserves session & local state cleanly
+            page.reload(wait_until="domcontentloaded")
             page.get_by_text("DRIVER_CANCELLED_REPLANNED").first.wait_for(timeout=5000)
 
             # Verify single-use Pickup OTP + Replay Denial
@@ -157,7 +166,7 @@ def main() -> int:
             page.get_by_text("409 REPLAY DENIED").wait_for(timeout=5000)
 
             # Verify browser Back navigation works smoothly
-            page.go_back(wait_until="networkidle")
+            page.go_back(wait_until="domcontentloaded")
             assert "/volunteer" in page.url
 
             # 5. WhatsApp Hinglish Assistant missing cooked time prompt
@@ -180,8 +189,37 @@ def main() -> int:
             page.get_by_text("Post Receiver / Shelter Demand").wait_for(timeout=5000)
             assert page.locator("header nav").get_by_role("link", name="Admin").count() == 0
             assert page.locator("header nav").get_by_role("link", name="Donor").count() == 0
-            page.goto("http://127.0.0.1:4173/admin", wait_until="networkidle")
+            page.goto("http://127.0.0.1:4173/admin", wait_until="domcontentloaded")
             page.get_by_text("403 — Access Restricted for Role: receiver").wait_for(timeout=5000)
+
+            # 6b. Test real Signup + Email Verification + Pending Admin Approval 403 + Admin Approval
+            page.get_by_role("button", name="Switch / Logout").click()
+            page.get_by_role("button", name="Sign Up").click()
+            page.get_by_role("button", name="Volunteer", exact=True).click()
+            page.get_by_label("Full Name *").fill("Priya Volunteer")
+            page.get_by_label("Email *").fill("priya.vol@annasetu.in")
+            page.get_by_label("Password (min 8 chars) *").fill("VolunteerPass!2026")
+            page.get_by_role("button", name="Create volunteer Account & Verify Email").click()
+            page.get_by_text("[LOCAL MOCK VERIFICATION OTP]:").wait_for(timeout=5000)
+            otp_text = page.locator("code").last.inner_text().strip()
+            page.get_by_placeholder("Enter 6-digit email verification code").fill(otp_text)
+            page.get_by_role("button", name="Confirm Email Code").click()
+            page.get_by_text("Account Awaiting Admin Approval (403)").wait_for(timeout=5000)
+
+            # Sign in as Admin and approve Priya Volunteer in User Approval Queue -> unlocks /volunteer
+            page.get_by_role("button", name="Sign Out").click()
+            page.get_by_role("button", name="Admin / Zone Coordinator").click()
+            page.get_by_text("User Account Approval & RBAC Queue (Server DB)").wait_for(timeout=5000)
+            page.get_by_text("priya.vol@annasetu.in").wait_for(timeout=5000)
+            page.get_by_role("button", name="Approve User").first.click()
+            page.get_by_text("Approved priya.vol@annasetu.in").wait_for(timeout=5000)
+
+            # Priya logs in with real email + password and reaches /volunteer unlocked
+            page.get_by_role("button", name="Switch / Logout").click()
+            page.get_by_label("Email *").fill("priya.vol@annasetu.in")
+            page.get_by_label("Password *").fill("VolunteerPass!2026")
+            page.get_by_role("button", name="Sign In with Password", exact=True).click()
+            page.get_by_text("Transport Job Offers & Replanning").wait_for(timeout=5000)
 
             # Switch back to Admin for full 15-route Desktop & 360px Mobile overflow checks
             page.get_by_role("button", name="Switch / Logout").click()
@@ -190,18 +228,25 @@ def main() -> int:
 
             # 7. Check ALL 15 routes on Desktop (1280px) AND Mobile (360px) for zero horizontal overflow
             for route in ALL_ROUTES:
-                page.goto(f"http://127.0.0.1:4173{route}", wait_until="networkidle")
+                page.goto(f"http://127.0.0.1:4173{route}", wait_until="domcontentloaded")
+                page.wait_for_timeout(350)
                 overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
                 assert not overflow, f"Desktop horizontal overflow detected on {route}"
 
             mobile_ctx = browser.new_context(viewport={"width": 360, "height": 800}, has_touch=True)
             m_page = mobile_ctx.new_page()
             attach_listeners(m_page)
-            m_page.goto("http://127.0.0.1:4173/auth", wait_until="networkidle")
-            m_page.get_by_role("button", name="Admin / Zone Coordinator").click()
-            m_page.get_by_text("Admin Master Console (Full Platform Access)").wait_for(timeout=5000)
+            desktop_ctx.close()
+            m_page.goto("http://127.0.0.1:4173/auth", wait_until="load")
+            m_btn = m_page.get_by_role("button", name="Admin / Zone Coordinator")
+            m_btn.wait_for(timeout=10000)
+            m_btn.scroll_into_view_if_needed()
+            m_btn.click()
+            m_page.get_by_text("Admin Master Console (Full Platform Access)").wait_for(timeout=10000)
+            m_page.get_by_text("priya.vol@annasetu.in").wait_for(timeout=10000)
             for route in ALL_ROUTES:
-                m_page.goto(f"http://127.0.0.1:4173{route}", wait_until="networkidle")
+                m_page.goto(f"http://127.0.0.1:4173{route}", wait_until="domcontentloaded")
+                m_page.wait_for_timeout(350)
                 overflow = m_page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
                 assert not overflow, f"360px mobile horizontal overflow detected on {route}"
 
@@ -212,16 +257,23 @@ def main() -> int:
         print("E2E_SUCCESS: All 15 routes verified on Desktop (1280px) and Mobile (360px) with 0 overflow & 0 console errors!")
         return 0
     finally:
-        api_proc.terminate()
-        web_proc.terminate()
-        try:
-            api_proc.wait(timeout=5)
-        except Exception:
-            api_proc.kill()
-        try:
-            web_proc.wait(timeout=5)
-        except Exception:
-            web_proc.kill()
+        for proc in (api_proc, web_proc):
+            try:
+                if os.name == "nt":
+                    taskkill_exe = str(
+                        Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "taskkill.exe"
+                    )
+                    subprocess.run(
+                        [taskkill_exe, "/F", "/T", "/PID", str(proc.pid)],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=False,
+                    )
+                else:
+                    proc.terminate()
+                    proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
         try:
             if db_file.exists():
                 db_file.unlink()

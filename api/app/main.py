@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -49,12 +51,13 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = create_session_factory(engine)
 
     # Order matters: outermost middleware runs first on request and last on response.
+    allow_headers = ["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID", "X-CSRF-Token"]
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
+        allow_headers=allow_headers,
         expose_headers=["X-Request-ID"],
     )
     app.add_middleware(SecurityHeadersMiddleware, is_production=is_prod)
@@ -86,6 +89,18 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         platform_v1_router,
     ):
         app.include_router(v1_router, prefix=settings.API_V1_PREFIX)
+
+    # Idempotent first-admin bootstrap when ADMIN_BOOTSTRAP_EMAIL & ADMIN_BOOTSTRAP_PASSWORD are set.
+    if settings.ADMIN_BOOTSTRAP_EMAIL and settings.ADMIN_BOOTSTRAP_PASSWORD:
+        from app.api.v1.auth import ensure_bootstrap_admin
+
+        try:
+            with app.state.session_factory() as session:
+                ensure_bootstrap_admin(session, settings)
+        except Exception as exc:
+            logging.getLogger("annasetu.startup").debug(
+                "Skipped admin bootstrap before migrations: %s", exc
+            )
 
     return app
 

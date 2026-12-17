@@ -1,13 +1,25 @@
 # PROGRESS.md — AnnaSetu Build Log
 
 ## Current Status
-- **Active Phase:** Phase 1 Complete (Audit, Baseline Security Fixes & GitHub Sync Setup) — Waiting for `next phase` (Phase 2: Auth & RBAC Core)
+- **Active Phase:** Phase 2 Complete (Auth & RBAC Core) — Waiting for `next phase` (Phase 3: Role Portals)
 - **Last Updated:** 2026-12-18
-- **Next Gate:** User confirms GitHub access/push + role & free-stack choices and replies `next phase`.
+- **Next Gate:** Push to GitHub (`suryavardhansinghsolanki/annasetu`) + confirm `next phase`.
 
 ---
 
 ## Phase Log
+
+### Phase 2 (Auth & RBAC Core): Complete & Verified Locally
+- **Implemented:**
+  1. **Schema & Migration (`20261218_0003`):** Added server `role`, `scrypt` `password_hash`, `email_verified`, `approval_status`, lockout fields, role onboarding metadata on `users`, purpose-bound `otp_challenges`, and `refresh_tokens` rotation table.
+  2. **Auth, Cookies & Security (`api/app/api/v1/auth.py`, `api/app/core/auth.py`):** Signup across 4 non-admin roles (blocking `admin`/`sponsor` self-signup), 5-min 6-digit email verification OTP, password + OTP login with 5-attempt lockout & no user enumeration, `httpOnly` + `SameSite` + CSRF (`X-CSRF-Token`) cookies, refresh rotation with family revocation on reuse, forgot/reset password, and `logout`.
+  3. **Bootstrap, Approvals & Local Demo:** Idempotent `ADMIN_BOOTSTRAP_EMAIL/PASSWORD` & one-time `/auth/admin/bootstrap`, Admin `/admin/admins`, `/admin/users` approval/suspension queue unlocking `PENDING` Receiver/Volunteer/Safety accounts, and 5 local-only demo accounts strictly disabled in `production`.
+  4. **Frontend Auth Wiring:** Real session hydration via `/auth/me`, signup/login/verify/reset UI (`AuthOnboardingPage.tsx`), `PENDING` approval gate in `RoleGuard.tsx`, Admin approval queue in `AdminConsolePage.tsx`, and host-matched `API_BASE`.
+- **Verified Evidence:**
+  - `ruff check`: `0` errors; `mypy api`: `0` errors (`28` files).
+  - `pytest tests/api -v`: `29/29` passed (`tests/api/test_phase2_auth_rbac.py` + `T01`–`T12`).
+  - `npm --prefix frontend run lint`, `typecheck`, `test` (`8/8`), `build`: all clean.
+  - `tests/e2e/verify_live_ui.py`: real signup -> email OTP -> pending approval 403 -> Admin approval -> password login -> RBAC 403 + all 15 routes verified on Desktop (`1280px`) & Mobile (`360px`) with `0` overflow & `0` console errors.
 
 ### Phase 1 (Audit & Baseline): Complete & Verified Locally
 - **Audit Findings Fixed:**

@@ -138,7 +138,7 @@ def test_route_optimise_and_pickup_idor_blocked(
 def test_otp_five_minute_ttl_and_login_audit_event(app, client: TestClient) -> None:  # type: ignore[no-untyped-def]
     req = client.post(
         "/api/v1/auth/otp/request",
-        json={"identifier": "phase1.audit@annasetu.invalid", "full_name": "Audit Tester"},
+        json={"identifier": "donor.demo@annasetu.invalid", "full_name": "Donor Demo"},
     )
     assert req.status_code == 200
     body = req.json()
@@ -147,7 +147,7 @@ def test_otp_five_minute_ttl_and_login_audit_event(app, client: TestClient) -> N
 
     verify = client.post(
         "/api/v1/auth/otp/verify",
-        json={"identifier": "phase1.audit@annasetu.invalid", "otp_code": code},
+        json={"identifier": "donor.demo@annasetu.invalid", "otp_code": code},
     )
     assert verify.status_code == 200
 

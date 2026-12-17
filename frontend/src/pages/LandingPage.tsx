@@ -25,6 +25,7 @@ export function LandingPage() {
     locale,
     isAuthenticated,
     activeRole,
+    demoEnabled,
     loginAsDemoRole,
     backendHealth,
     healthLoading,
@@ -176,21 +177,24 @@ export function LandingPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="demo-login-heading" className="text-xl font-bold text-stone-950">
                 {locale === "hi"
-                  ? "भूमिका-आधारित डेमो लॉगिन (Role-Based Access)"
-                  : "Sign In by Role (Strict Role-Based Access)"}
+                  ? "भूमिका-आधारित लॉगिन (Role-Based Access)"
+                  : "Sign In by Role (Server-Enforced RBAC)"}
               </h2>
-              <Link to="/auth" className="text-xs font-semibold text-brand-800 underline">
-                Full Login &amp; Onboarding →
+              <Link to="/auth" className="rounded-xl bg-brand-800 px-4 py-2 text-xs font-bold text-white hover:bg-brand-900">
+                Sign In / Sign Up →
               </Link>
             </div>
+            {demoEnabled && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {DEMO_ACCOUNTS.map((acc) => (
                 <button
                   key={acc.role}
                   type="button"
                   onClick={() => {
-                    loginAsDemoRole(acc.role);
-                    navigate(getDefaultHomeForRole(acc.role));
+                    void (async () => {
+                      const u = await loginAsDemoRole(acc.role);
+                      if (u) navigate(getDefaultHomeForRole(u.role));
+                    })();
                   }}
                   className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 text-left shadow-sm transition hover:border-brand-700 hover:shadow-md"
                 >
@@ -207,6 +211,7 @@ export function LandingPage() {
                 </button>
               ))}
             </div>
+            )}
           </section>
         ) : (
           <section aria-labelledby="guided-workflows-heading" className="space-y-4">

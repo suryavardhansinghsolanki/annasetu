@@ -54,16 +54,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: "safety.demo@annasetu.invalid",
     organisationId: null,
     organisationName: "Food Safety Review Desk [SYNTHETIC DEMO]",
-    summary: "Approve, hold, or reject batches, log temperature checkpoints, and trigger batch recalls.",
-  },
-  {
-    role: "sponsor",
-    label: "Sponsor (View & Pledge)",
-    labelHi: "प्रायोजक (फंडिंग)",
-    email: "sponsor.demo@annasetu.invalid",
-    organisationId: "fund-csr-1",
-    organisationName: "Jaipur CSR Hunger Relief Pool [SYNTHETIC DEMO]",
-    summary: "View simulated rescue balances and ledger entries, add simulated pledges (no payout approval).",
+    summary: "Approve, hold, or reject flagged batches, log checkpoints, and trigger batch recalls.",
   },
 ];
 
@@ -91,7 +82,6 @@ const ROLE_ALLOWED_PREFIXES: Record<UserRole, string[]> = {
   receiver: ["/", "/auth", "/receiver", "/passport", "/impact", "/about"],
   volunteer: ["/", "/auth", "/volunteer", "/routes", "/passport", "/impact", "/about"],
   safety_reviewer: ["/", "/auth", "/safety", "/passport", "/impact", "/about"],
-  sponsor: ["/", "/auth", "/sponsor", "/impact", "/about"],
 };
 
 export function getDefaultHomeForRole(role: UserRole): string {
@@ -101,7 +91,6 @@ export function getDefaultHomeForRole(role: UserRole): string {
     receiver: "/receiver",
     volunteer: "/volunteer",
     safety_reviewer: "/safety",
-    sponsor: "/sponsor",
   };
   return map[role];
 }

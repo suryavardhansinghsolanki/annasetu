@@ -76,7 +76,14 @@ def auth_headers(app) -> dict[str, dict[str, str]]:  # type: ignore[no-untyped-d
             storage_capabilities=["HOT_HELD"],
             is_synthetic=True,
         )
-        other_user = User(email="other@annasetu.invalid", full_name="Other User", is_synthetic=True)
+        other_user = User(
+            email="other@annasetu.invalid",
+            full_name="Other User",
+            role="donor",
+            email_verified=True,
+            approval_status="APPROVED",
+            is_synthetic=True,
+        )
         session.add_all([other_org, other_user])
         session.flush()
         session.add(Membership(user_id=other_user.id, organisation_id=other_org.id, role="donor"))

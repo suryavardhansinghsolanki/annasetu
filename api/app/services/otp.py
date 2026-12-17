@@ -28,10 +28,10 @@ async def deliver_otp(identifier: str, otp_code: str, settings: Settings) -> OTP
                 json={
                     "from": settings.EMAIL_FROM,
                     "to": [identifier],
-                    "subject": "AnnaSetu Verification Code (Valid 10 min)",
+                    "subject": "AnnaSetu Verification Code (Valid 5 min)",
                     "text": (
-                        f"Your single-use AnnaSetu OTP is: {otp_code}. "
-                        "It expires in 10 minutes. Never share this code with unauthorized actors."
+                        f"Your single-use AnnaSetu verification code is: {otp_code}. "
+                        "It expires in 5 minutes. Never share this code with anyone."
                     ),
                 },
             )

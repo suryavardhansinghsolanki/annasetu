@@ -1,6 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { buildInitialJaipurSeed } from "../data/syntheticJaipurSeed";
-import { fetchHealthStatus, type HealthResponse } from "../lib/api";
+import {
+  fetchCurrentUser,
+  fetchDemoAccounts,
+  fetchHealthStatus,
+  demoLoginRole,
+  logoutSession,
+  type AuthUserProfile,
+  type HealthResponse,
+} from "../lib/api";
 import {
   DEFAULT_MATCHING_WEIGHTS,
   DEFAULT_SAFETY_RULES,
@@ -10,6 +18,7 @@ import {
 } from "../lib/engines";
 import type {
   AllocationRecord,
+  ApprovalStatus,
   AuditEvent,
   DonationBatch,
   FoodCategory,
@@ -60,11 +69,16 @@ interface AnnaSetuContextValue {
   isAuthenticated: boolean;
   activeRole: UserRole;
   activeOrgId: string | null;
-  setActiveRole: (role: UserRole) => void;
-  loginAsDemoRole: (role: UserRole) => void;
-  logout: () => void;
+  approvalStatus: ApprovalStatus;
+  emailVerified: boolean;
+  demoEnabled: boolean;
+  authLoading: boolean;
+  currentUserName: string;
+  applyAuthUser: (user: AuthUserProfile) => void;
+  refreshAuthSession: () => Promise<void>;
+  loginAsDemoRole: (role: UserRole) => Promise<AuthUserProfile | null>;
+  logout: () => Promise<void>;
   currentUserEmail: string;
-  setCurrentUserEmail: (email: string) => void;
   backendHealth: HealthResponse | null;
   backendConnected: boolean;
   healthLoading: boolean;
@@ -135,10 +149,6 @@ const STORAGE_KEY = "annasetu_local_state_v1";
 interface PersistedState {
   locale?: Locale;
   lowDataMode?: boolean;
-  isAuthenticated?: boolean;
-  activeRole?: UserRole;
-  activeOrgId?: string | null;
-  currentUserEmail?: string;
   organisations?: Organisation[];
   demands?: ReceiverDemand[];
   transports?: TransportPartner[];
@@ -170,12 +180,18 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
     saved?.locale ?? (import.meta.env.VITE_DEFAULT_LOCALE === "hi" ? "hi" : "en")
   );
   const [lowDataMode, setLowDataMode] = useState(saved?.lowDataMode ?? false);
-  const [isAuthenticated, setIsAuthenticated] = useState(saved?.isAuthenticated ?? false);
-  const [activeRole, setActiveRole] = useState<UserRole>(saved?.activeRole ?? "donor");
-  const [activeOrgId, setActiveOrgId] = useState<string | null>(saved?.activeOrgId ?? null);
-  const [currentUserEmail, setCurrentUserEmail] = useState(
-    saved?.currentUserEmail ?? "guest@annasetu.invalid"
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [activeRole, setActiveRole] = useState<UserRole>("donor");
+  const [activeOrgId, setActiveOrgId] = useState<string | null>(null);
+  const [currentUserEmail, setCurrentUserEmail] = useState("guest@annasetu.invalid");
+  const [currentUserName, setCurrentUserName] = useState("Guest");
+  const [approvalStatus, setApprovalStatus] = useState<ApprovalStatus>("PENDING");
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(
+    import.meta.env.VITE_APP_ENV !== "production" && import.meta.env.VITE_SHOW_DEMO_BANNER !== "false"
   );
+  const [authLoading, setAuthLoading] = useState(true);
+  const authGenerationRef = useRef(0);
   const [backendHealth, setBackendHealth] = useState<HealthResponse | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
   const [healthLoading, setHealthLoading] = useState(true);
@@ -288,23 +304,62 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const applyAuthUser = useCallback((user: AuthUserProfile) => {
+    authGenerationRef.current += 1;
+    const mappedOrg =
+      DEMO_ACCOUNTS.find((a) => a.email === user.email)?.organisationId ??
+      user.organisation_id ??
+      null;
+    setIsAuthenticated(true);
+    setActiveRole(user.role);
+    setActiveOrgId(mappedOrg);
+    setCurrentUserEmail(user.email);
+    setCurrentUserName(user.full_name || user.email);
+    setApprovalStatus(user.approval_status);
+    setEmailVerified(user.email_verified);
+    if (typeof user.demo_enabled === "boolean") {
+      setDemoEnabled(user.demo_enabled);
+    }
+  }, []);
+
+  const refreshAuthSession = useCallback(async () => {
+    const gen = authGenerationRef.current;
+    setAuthLoading(true);
+    try {
+      const [me, demoInfo] = await Promise.all([fetchCurrentUser(), fetchDemoAccounts()]);
+      setDemoEnabled(
+        demoInfo.demo_enabled &&
+          import.meta.env.VITE_APP_ENV !== "production" &&
+          import.meta.env.VITE_SHOW_DEMO_BANNER !== "false"
+      );
+      if (authGenerationRef.current !== gen) {
+        return;
+      }
+      if (me) {
+        applyAuthUser(me);
+      } else {
+        setIsAuthenticated(false);
+        setActiveOrgId(null);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  }, [applyAuthUser]);
+
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
 
   useEffect(() => {
     void refreshBackendHealth();
-  }, [refreshBackendHealth]);
+    void refreshAuthSession();
+  }, [refreshBackendHealth, refreshAuthSession]);
 
   useEffect(() => {
     try {
       const payload: PersistedState = {
         locale,
         lowDataMode,
-        isAuthenticated,
-        activeRole,
-        activeOrgId,
-        currentUserEmail,
         organisations,
         demands,
         transports,
@@ -326,10 +381,6 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
   }, [
     locale,
     lowDataMode,
-    isAuthenticated,
-    activeRole,
-    activeOrgId,
-    currentUserEmail,
     organisations,
     demands,
     transports,
@@ -346,28 +397,35 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
   ]);
 
   const loginAsDemoRole = useCallback(
-    (role: UserRole) => {
-      const account = DEMO_ACCOUNTS.find((a) => a.role === role) ?? DEMO_ACCOUNTS[0];
-      setIsAuthenticated(true);
-      setActiveRole(account.role);
-      setActiveOrgId(account.organisationId);
-      setCurrentUserEmail(account.email);
-      appendAudit({
-        actor: account.email,
-        role: account.role,
-        action: "DEMO_ROLE_LOGIN",
-        entityType: "session",
-        entityId: account.role,
-        detail: `Signed in with demo RBAC profile: ${account.label}`,
-      });
+    async (role: UserRole): Promise<AuthUserProfile | null> => {
+      try {
+        const res = await demoLoginRole(role);
+        applyAuthUser(res.user);
+        appendAudit({
+          actor: res.user.email,
+          role: res.user.role,
+          action: "DEMO_ROLE_LOGIN",
+          entityType: "session",
+          entityId: res.user.role,
+          detail: `Signed in via /auth/demo-login (${res.user.role})`,
+        });
+        return res.user;
+      } catch {
+        return null;
+      }
     },
-    [appendAudit]
+    [applyAuthUser, appendAudit]
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    authGenerationRef.current += 1;
+    await logoutSession();
     setIsAuthenticated(false);
     setActiveOrgId(null);
     setCurrentUserEmail("guest@annasetu.invalid");
+    setCurrentUserName("Guest");
+    setApprovalStatus("PENDING");
+    setEmailVerified(false);
   }, []);
 
   const resetDemoSeed = useCallback(() => {
@@ -1231,11 +1289,16 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
         isAuthenticated,
         activeRole,
         activeOrgId,
-        setActiveRole,
+        approvalStatus,
+        emailVerified,
+        demoEnabled,
+        authLoading,
+        currentUserName,
+        applyAuthUser,
+        refreshAuthSession,
         loginAsDemoRole,
         logout,
         currentUserEmail,
-        setCurrentUserEmail,
         backendHealth,
         backendConnected,
         healthLoading,

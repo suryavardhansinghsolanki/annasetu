@@ -32,6 +32,45 @@ class ActorContext:
     email: str
     role: str
     organisation_id: uuid.UUID | None
+    email_verified: bool = True
+    approval_status: str = "APPROVED"
+    full_name: str = ""
+    is_synthetic: bool = False
+
+
+def hash_password(password: str) -> str:
+    """Hash password with memory-hard scrypt + random 16-byte CSPRNG salt."""
+    salt = secrets.token_bytes(16)
+    derived = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32)
+    return f"scrypt$16384$8$1${salt.hex()}${derived.hex()}"
+
+
+def verify_password(password: str, stored_hash: str | None) -> bool:
+    """Verify password in constant time against a stored scrypt hash."""
+    if not stored_hash:
+        return False
+    try:
+        algo, n_str, r_str, p_str, salt_hex, expected_hex = stored_hash.split("$")
+        if algo != "scrypt":
+            return False
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(expected_hex)
+        derived = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt,
+            n=int(n_str),
+            r=int(r_str),
+            p=int(p_str),
+            dklen=len(expected),
+        )
+        return hmac.compare_digest(derived, expected)
+    except (ValueError, TypeError):
+        return False
+
+
+def generate_random_token(n_bytes: int = 32) -> str:
+    """Generate a high-entropy URL-safe secret token for refresh cookies or CSRF."""
+    return secrets.token_urlsafe(n_bytes)
 
 
 def hash_secret_token(raw_token: str, pepper: str) -> str:
@@ -109,16 +148,35 @@ def get_current_actor(
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
     session: Session = Depends(db_session),
 ) -> ActorContext:
-    if creds is None or not creds.credentials:
+    token = creds.credentials if (creds is not None and creds.credentials) else None
+    used_cookie = False
+    if not token:
+        cookie_token = request.cookies.get("annasetu_access")
+        if cookie_token:
+            token = cookie_token
+            used_cookie = True
+
+    if not token:
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             code="UNAUTHENTICATED",
-            message="Missing bearer authentication token.",
+            message="Missing authentication credentials.",
         )
+
+    if used_cookie and request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+        csrf_cookie = request.cookies.get("annasetu_csrf", "")
+        csrf_header = request.headers.get("X-CSRF-Token", "")
+        if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+            raise AppError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="CSRF_VALIDATION_FAILED",
+                message="Invalid or missing CSRF verification token.",
+            )
+
     settings: Settings = request.app.state.settings
     try:
         decoded = jwt.decode(
-            creds.credentials,
+            token,
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM],
         )
@@ -146,10 +204,11 @@ def get_current_actor(
             message="User account not found or inactive.",
         )
 
-    role = str(decoded.get("role", ""))
     org_raw = decoded.get("org_id")
     org_id = uuid.UUID(str(org_raw)) if org_raw else None
 
+    # Always resolve role authoritatively from database records (never trust stale/client role claims).
+    role = user.role
     if org_id is not None:
         membership = session.execute(
             select(Membership).where(
@@ -164,12 +223,49 @@ def get_current_actor(
                 message="User does not hold active membership in this organisation.",
             )
         role = membership.role
+    else:
+        first_mem = session.execute(select(Membership).where(Membership.user_id == user_id)).scalar_one_or_none()
+        if first_mem is not None and role not in {"admin", "safety_reviewer"}:
+            org_id = first_mem.organisation_id
+            role = first_mem.role
 
-    return ActorContext(user_id=user.id, email=user.email, role=role, organisation_id=org_id)
+    return ActorContext(
+        user_id=user.id,
+        email=user.email,
+        role=role,
+        organisation_id=org_id,
+        email_verified=user.email_verified,
+        approval_status=user.approval_status,
+        full_name=user.full_name,
+        is_synthetic=user.is_synthetic,
+    )
+
+
+def get_verified_actor(actor: ActorContext = Depends(get_current_actor)) -> ActorContext:
+    """Enforce email verification and admin-approval gates before operational access."""
+    if not actor.email_verified:
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="EMAIL_NOT_VERIFIED",
+            message="Please verify your email address before accessing this feature.",
+        )
+    if actor.approval_status in {"SUSPENDED", "REJECTED"}:
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="ACCOUNT_SUSPENDED",
+            message="Your account has been suspended or rejected by an administrator.",
+        )
+    if actor.role in {"receiver", "volunteer", "safety_reviewer"} and actor.approval_status != "APPROVED":
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="ACCOUNT_PENDING_APPROVAL",
+            message="Your account is awaiting administrator approval.",
+        )
+    return actor
 
 
 def require_roles(*allowed_roles: str):  # type: ignore[no-untyped-def]
-    def dependency(actor: ActorContext = Depends(get_current_actor)) -> ActorContext:
+    def dependency(actor: ActorContext = Depends(get_verified_actor)) -> ActorContext:
         if actor.role not in allowed_roles:
             raise AppError(
                 status_code=status.HTTP_403_FORBIDDEN,

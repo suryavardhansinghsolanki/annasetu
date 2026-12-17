@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.auth import hash_password
 from app.core.config import get_settings
 from app.db.models import (
     Demand,
@@ -34,36 +35,96 @@ def seed_synthetic_jaipur_data(session: Session) -> dict[str, object]:
 
     now = datetime.now(UTC)
 
-    # Seed users (synthetic demo accounts)
+    # Seed users (synthetic local demo accounts — disabled in production)
+    demo_pw_hash = hash_password("AnnaSetuDemo!2026")
     admin_u = User(
-        email="admin.demo@annasetu.invalid", full_name="Zone Admin [SYNTHETIC DEMO]", is_synthetic=True
+        email="admin.demo@annasetu.invalid",
+        full_name="Zone Admin [LOCAL DEMO ONLY]",
+        role="admin",
+        password_hash=demo_pw_hash,
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     safety_u = User(
-        email="safety.demo@annasetu.invalid", full_name="Safety Lead [SYNTHETIC DEMO]", is_synthetic=True
+        email="safety.demo@annasetu.invalid",
+        full_name="Safety Lead [LOCAL DEMO ONLY]",
+        role="safety_reviewer",
+        password_hash=demo_pw_hash,
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     donor_u = User(
-        email="donor.demo@annasetu.invalid", full_name="Hotel Chef [SYNTHETIC DEMO]", is_synthetic=True
+        email="donor.demo@annasetu.invalid",
+        full_name="Hotel Chef [LOCAL DEMO ONLY]",
+        role="donor",
+        password_hash=demo_pw_hash,
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     rec_a_u = User(
-        email="kitchena.demo@annasetu.invalid", full_name="Kitchen A Lead [SYNTHETIC DEMO]", is_synthetic=True
+        email="kitchena.demo@annasetu.invalid",
+        full_name="Kitchen A Lead [LOCAL DEMO ONLY]",
+        role="receiver",
+        password_hash=demo_pw_hash,
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     rec_b_u = User(
-        email="shelterb.demo@annasetu.invalid", full_name="Shelter B Lead [SYNTHETIC DEMO]", is_synthetic=True
+        email="shelterb.demo@annasetu.invalid",
+        full_name="Shelter B Lead [LOCAL DEMO ONLY]",
+        role="receiver",
+        password_hash=demo_pw_hash,
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     rec_c_u = User(
-        email="ngoc.demo@annasetu.invalid", full_name="NGO C Lead [SYNTHETIC DEMO]", is_synthetic=True
+        email="ngoc.demo@annasetu.invalid",
+        full_name="NGO C Lead [LOCAL DEMO ONLY]",
+        role="receiver",
+        password_hash=demo_pw_hash,
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     rec_d_u = User(
-        email="shelterd.demo@annasetu.invalid", full_name="Shelter D Lead [SYNTHETIC DEMO]", is_synthetic=True
+        email="shelterd.demo@annasetu.invalid",
+        full_name="Shelter D Lead [LOCAL DEMO ONLY]",
+        role="receiver",
+        password_hash=demo_pw_hash,
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     vol_u = User(
-        email="volunteer.demo@annasetu.invalid", full_name="Rahul EV [SYNTHETIC DEMO]", is_synthetic=True
+        email="volunteer.demo@annasetu.invalid",
+        full_name="Rahul EV [LOCAL DEMO ONLY]",
+        role="volunteer",
+        password_hash=demo_pw_hash,
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     paid_drv_u = User(
-        email="fleet.demo@annasetu.invalid", full_name="Paid Van Driver [SYNTHETIC DEMO]", is_synthetic=True
+        email="fleet.demo@annasetu.invalid",
+        full_name="Paid Van Driver [LOCAL DEMO ONLY]",
+        role="volunteer",
+        password_hash=demo_pw_hash,
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     sponsor_u = User(
-        email="sponsor.demo@annasetu.invalid", full_name="CSR Sponsor [SYNTHETIC DEMO]", is_synthetic=True
+        email="sponsor.demo@annasetu.invalid",
+        full_name="CSR Sponsor [SYNTHETIC DEMO]",
+        role="admin",
+        email_verified=True,
+        approval_status="APPROVED",
+        is_synthetic=True,
     )
     session.add_all(
         [admin_u, safety_u, donor_u, rec_a_u, rec_b_u, rec_c_u, rec_d_u, vol_u, paid_drv_u, sponsor_u]

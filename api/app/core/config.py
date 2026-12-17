@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     JWT_ACCESS_TTL_MINUTES: int = Field(default=30, ge=5, le=120)
     JWT_REFRESH_TTL_DAYS: int = Field(default=7, ge=1, le=30)
     TOKEN_PEPPER: str = "CHANGE_ME_RANDOM_PEPPER_FOR_OTP_AND_QR_HASHING"  # noqa: S105
+    ADMIN_BOOTSTRAP_EMAIL: str = ""
+    ADMIN_BOOTSTRAP_PASSWORD: str = ""
+    ADMIN_BOOTSTRAP_SECRET: str = ""
+    COOKIE_SECURE: bool | None = None
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
 
     EMAIL_PROVIDER: Literal["resend", "mock"] = "mock"
     RESEND_API_KEY: str = ""
@@ -79,6 +84,11 @@ class Settings(BaseSettings):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
+    def cookie_secure_flag(self) -> bool:
+        return self.COOKIE_SECURE if self.COOKIE_SECURE is not None else self.APP_ENV == "production"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
@@ -105,6 +115,13 @@ class Settings(BaseSettings):
                 )
             if "*" in self.cors_origin_list or not self.cors_origin_list:
                 raise ValueError("CORS_ORIGINS must specify explicit origins without '*' in production.")
+            if self.ADMIN_BOOTSTRAP_SECRET and (
+                len(self.ADMIN_BOOTSTRAP_SECRET) < 24
+                or self.ADMIN_BOOTSTRAP_SECRET.startswith(_WEAK_SECRET_PREFIXES)
+            ):
+                raise ValueError(
+                    "ADMIN_BOOTSTRAP_SECRET must be at least 24 characters and non-placeholder in production."
+                )
         return self
 
 

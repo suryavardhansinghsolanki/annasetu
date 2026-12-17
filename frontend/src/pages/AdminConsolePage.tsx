@@ -1,10 +1,25 @@
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ShieldCheck, Sliders, UserCheck } from "lucide-react";
 import { SeoHead } from "../components/SeoHead";
 import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
+import { approveUserAccount, listAdminUsers, type AdminManagedUser } from "../lib/api";
 
 export function AdminConsolePage() {
+  const [serverUsers, setServerUsers] = useState<AdminManagedUser[]>([]);
+  const [userActionMsg, setUserActionMsg] = useState<string | null>(null);
+  const loadUsers = useCallback(async () => {
+    try {
+      setServerUsers(await listAdminUsers());
+    } catch {
+      // Optional when backend API offline in isolated vitest
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
   const {
     organisations,
     batches,
@@ -99,6 +114,84 @@ export function AdminConsolePage() {
                 ))}
               </div>
             </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <UserCheck className="h-5 w-5 text-brand-800" aria-hidden="true" />
+              <h2 className="text-lg font-bold text-stone-950">
+                User Account Approval &amp; RBAC Queue (Server DB)
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadUsers()}
+              className="rounded-lg border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-800"
+            >
+              Refresh Users
+            </button>
+          </div>
+          {userActionMsg && (
+            <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-950">
+              {userActionMsg}
+            </p>
+          )}
+          <div className="space-y-2 text-xs">
+            {serverUsers.length === 0 ? (
+              <p className="text-stone-500">Connect backend server to inspect live user accounts.</p>
+            ) : (
+              serverUsers.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3"
+                >
+                  <div>
+                    <strong className="text-sm text-stone-900">
+                      {u.full_name} ({u.role})
+                    </strong>
+                    <p className="text-stone-600">
+                      {u.email} · Verified: {u.email_verified ? "Yes" : "No"}
+                      {u.organisation_name ? ` · Org: ${u.organisation_name}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusPill status={u.approval_status} />
+                    {u.approval_status !== "APPROVED" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void (async () => {
+                            await approveUserAccount(u.id, "APPROVED", "Approved by Admin console");
+                            setUserActionMsg(`Approved ${u.email} (${u.role}).`);
+                            await loadUsers();
+                          })();
+                        }}
+                        className="min-h-[36px] rounded-lg bg-brand-800 px-3 font-bold text-white"
+                      >
+                        Approve User
+                      </button>
+                    )}
+                    {u.role !== "admin" && u.approval_status !== "SUSPENDED" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void (async () => {
+                            await approveUserAccount(u.id, "SUSPENDED", "Suspended by Admin console");
+                            setUserActionMsg(`Suspended ${u.email}.`);
+                            await loadUsers();
+                          })();
+                        }}
+                        className="min-h-[36px] rounded-lg border border-red-300 bg-red-50 px-3 font-bold text-red-900"
+                      >
+                        Suspend
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </section>
 

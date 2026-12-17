@@ -3,8 +3,9 @@ export type UserRole =
   | "receiver"
   | "volunteer"
   | "safety_reviewer"
-  | "admin"
-  | "sponsor";
+  | "admin";
+
+export type ApprovalStatus = "PENDING" | "APPROVED" | "SUSPENDED" | "REJECTED";
 
 export type VerificationStatus = "PENDING" | "VERIFIED" | "SUSPENDED";
 

@@ -97,8 +97,10 @@ export function Layout({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => {
-                    logout();
-                    navigate("/auth");
+                    void (async () => {
+                      await logout();
+                      navigate("/auth");
+                    })();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-800 hover:bg-stone-100"
                 >
