@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,11 +14,11 @@ from app.core.auth import (
     ActorContext,
     db_session,
     enforce_org_ownership,
-    get_current_actor,
     require_roles,
 )
 from app.core.errors import AppError
-from app.db.models import Allocation, Demand, Organisation, PassportEvent
+from app.db.models import Allocation, AuditEvent, Demand, Donation, Organisation, PassportEvent, TransportJob
+from app.services.funding import release_job_reservation
 
 router = APIRouter(tags=["Demands & Receivers"])
 
@@ -81,28 +81,217 @@ async def create_demand(
 
 @router.get("/demands", summary="List receiver demands (scoped)")
 async def list_demands(
-    actor: ActorContext = Depends(get_current_actor),
+    actor: ActorContext = Depends(require_roles("receiver", "admin")),
     session: Session = Depends(db_session),
 ) -> list[dict[str, object]]:
-    if actor.role in {"admin", "safety_reviewer"}:
-        rows = list(session.execute(select(Demand)).scalars())
-    elif actor.role == "receiver" and actor.organisation_id is not None:
+    if actor.role == "admin":
+        rows = list(session.execute(select(Demand).order_by(Demand.created_at.desc())).scalars())
+    elif actor.organisation_id is not None:
         rows = list(
-            session.execute(select(Demand).where(Demand.receiver_org_id == actor.organisation_id)).scalars()
+            session.execute(
+                select(Demand)
+                .where(Demand.receiver_org_id == actor.organisation_id)
+                .order_by(Demand.created_at.desc())
+            ).scalars()
         )
     else:
         rows = []
 
+    org_names = {o.id: o.name for o in session.execute(select(Organisation)).scalars()}
     return [
         {
             "id": str(d.id),
             "receiver_org_id": str(d.receiver_org_id),
+            "receiver_name": org_names.get(d.receiver_org_id, "Receiver Organisation"),
+            "is_community_fridge": d.is_community_fridge,
+            "accepted_dietary": d.accepted_dietary,
+            "excluded_allergens": d.excluded_allergens,
+            "storage_capabilities": d.storage_capabilities,
             "required_portions": d.required_portions,
             "remaining_portions": d.remaining_portions,
+            "open_until": (d.open_until if d.open_until.tzinfo else d.open_until.replace(tzinfo=UTC)).isoformat(),
+            "fridge_stock_note": d.fridge_stock_note,
             "status": d.status,
+            "is_synthetic": d.is_synthetic,
         }
         for d in rows
     ]
+
+
+@router.get("/allocations", summary="List scoped allocations for Receiver, Donor, or Admin")
+async def list_allocations(
+    actor: ActorContext = Depends(require_roles("receiver", "donor", "admin")),
+    session: Session = Depends(db_session),
+) -> list[dict[str, object]]:
+    if actor.role == "admin":
+        rows = list(session.execute(select(Allocation).order_by(Allocation.created_at.desc())).scalars())
+    elif actor.role == "receiver" and actor.organisation_id is not None:
+        rows = list(
+            session.execute(
+                select(Allocation)
+                .where(Allocation.receiver_org_id == actor.organisation_id)
+                .order_by(Allocation.created_at.desc())
+            ).scalars()
+        )
+    elif actor.role == "donor" and actor.organisation_id is not None:
+        donor_batch_ids = [
+            d.id
+            for d in session.execute(
+                select(Donation).where(Donation.donor_org_id == actor.organisation_id)
+            ).scalars()
+        ]
+        rows = (
+            list(
+                session.execute(
+                    select(Allocation)
+                    .where(Allocation.donation_id.in_(donor_batch_ids))
+                    .order_by(Allocation.created_at.desc())
+                ).scalars()
+            )
+            if donor_batch_ids
+            else []
+        )
+    else:
+        rows = []
+
+    donations_by_id = {d.id: d for d in session.execute(select(Donation)).scalars()}
+    org_names = {o.id: o.name for o in session.execute(select(Organisation)).scalars()}
+    jobs_by_alloc = {j.allocation_id: j for j in session.execute(select(TransportJob)).scalars()}
+    return [
+        {
+            "id": str(a.id),
+            "donation_id": str(a.donation_id),
+            "batch_code": donations_by_id[a.donation_id].code if a.donation_id in donations_by_id else "",
+            "food_name": donations_by_id[a.donation_id].food_name if a.donation_id in donations_by_id else "",
+            "dietary": donations_by_id[a.donation_id].dietary if a.donation_id in donations_by_id else "VEG",
+            "demand_id": str(a.demand_id),
+            "receiver_org_id": str(a.receiver_org_id),
+            "receiver_name": org_names.get(a.receiver_org_id, "Receiver"),
+            "allocated_portions": a.allocated_portions,
+            "delivered_portions": a.delivered_portions,
+            "residual_portions": a.residual_portions,
+            "score": a.score,
+            "status": a.status,
+            "recall_acknowledged": a.recall_acknowledged,
+            "job_id": str(jobs_by_alloc[a.id].id) if a.id in jobs_by_alloc else None,
+            "is_synthetic": a.is_synthetic,
+        }
+        for a in rows
+    ]
+
+
+@router.post("/allocations/{allocation_id}/accept", summary="Receiver accepts incoming allocation")
+async def accept_allocation_route(
+    allocation_id: uuid.UUID,
+    request: Request,
+    actor: ActorContext = Depends(require_roles("receiver", "admin")),
+    session: Session = Depends(db_session),
+) -> dict[str, object]:
+    alloc = session.get(Allocation, allocation_id)
+    if alloc is None:
+        raise AppError(status_code=404, code="ALLOCATION_NOT_FOUND", message="Allocation not found.")
+    enforce_org_ownership(actor, alloc.receiver_org_id)
+    if alloc.status not in {"RESERVED", "ASSIGNED", "ACCEPTED"}:
+        raise AppError(
+            status_code=409,
+            code="INVALID_ALLOCATION_STATE",
+            message=f"Cannot accept allocation in state {alloc.status}.",
+        )
+    prev = alloc.status
+    alloc.status = "ACCEPTED"
+    alloc.version += 1
+    session.add(
+        PassportEvent(
+            donation_id=alloc.donation_id,
+            event_type="ALLOCATION_ACCEPTED",
+            actor=f"{actor.role}:{actor.email}",
+            summary=f"Receiver confirmed acceptance for {alloc.allocated_portions} portions.",
+        )
+    )
+    session.add(
+        AuditEvent(
+            actor_user_id=actor.user_id,
+            actor_role=actor.role,
+            action="ALLOCATION_ACCEPTED",
+            entity_type="allocation",
+            entity_id=str(alloc.id),
+            previous_state=prev,
+            new_state="ACCEPTED",
+            request_id=getattr(request.state, "request_id", "unknown"),
+            detail="Receiver accepted incoming allocation.",
+        )
+    )
+    session.commit()
+    return {"id": str(alloc.id), "status": alloc.status}
+
+
+@router.post("/allocations/{allocation_id}/decline", summary="Receiver declines allocation & releases portions")
+async def decline_allocation_route(
+    allocation_id: uuid.UUID,
+    request: Request,
+    actor: ActorContext = Depends(require_roles("receiver", "admin")),
+    session: Session = Depends(db_session),
+) -> dict[str, object]:
+    alloc = session.get(Allocation, allocation_id)
+    if alloc is None:
+        raise AppError(status_code=404, code="ALLOCATION_NOT_FOUND", message="Allocation not found.")
+    enforce_org_ownership(actor, alloc.receiver_org_id)
+    if alloc.status in {"DELIVERED", "CANCELLED", "DECLINED"}:
+        raise AppError(
+            status_code=409,
+            code="INVALID_ALLOCATION_STATE",
+            message=f"Cannot decline allocation in state {alloc.status}.",
+        )
+
+    prev = alloc.status
+    alloc.status = "DECLINED"
+    alloc.version += 1
+
+    donation = session.get(Donation, alloc.donation_id)
+    demand = session.get(Demand, alloc.demand_id)
+    if donation is not None:
+        donation.remaining_portions += alloc.allocated_portions
+        if donation.status == "PLANNED":
+            donation.status = "ELIGIBLE"
+    if demand is not None:
+        demand.remaining_portions += alloc.allocated_portions
+
+    job = session.execute(
+        select(TransportJob).where(TransportJob.allocation_id == alloc.id)
+    ).scalar_one_or_none()
+    if job is not None and job.status not in {"DELIVERED", "CANCELLED"}:
+        job.status = "CANCELLED"
+        job.cancellation_reason = "Declined by receiver"
+        release_job_reservation(
+            session=session,
+            job_id=job.id,
+            actor_user_id=actor.user_id,
+            reason="Receiver declined allocation",
+        )
+
+    session.add(
+        PassportEvent(
+            donation_id=alloc.donation_id,
+            event_type="ALLOCATION_DECLINED",
+            actor=f"{actor.role}:{actor.email}",
+            summary=f"Receiver declined allocation; released {alloc.allocated_portions} portions.",
+        )
+    )
+    session.add(
+        AuditEvent(
+            actor_user_id=actor.user_id,
+            actor_role=actor.role,
+            action="ALLOCATION_DECLINED",
+            entity_type="allocation",
+            entity_id=str(alloc.id),
+            previous_state=prev,
+            new_state="DECLINED",
+            request_id=getattr(request.state, "request_id", "unknown"),
+            detail="Released allocation portions and transport reservation.",
+        )
+    )
+    session.commit()
+    return {"id": str(alloc.id), "status": alloc.status}
 
 
 @router.patch("/demands/{demand_id}/fridge-stock", summary="Update community fridge stock note")

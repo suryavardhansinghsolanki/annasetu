@@ -35,6 +35,7 @@ from app.db.models import (
     Organisation,
     OTPChallenge,
     RefreshToken,
+    TransportCapacity,
     User,
 )
 from app.services.otp import deliver_otp
@@ -1040,6 +1041,38 @@ async def update_user_approval(
         org = session.get(Organisation, mem.organisation_id)
         if org is not None:
             org.verification_status = "VERIFIED" if body.approval_status == "APPROVED" else "SUSPENDED"
+    elif target.role == "volunteer" and body.approval_status == "APPROVED":
+        vol_org = Organisation(
+            name=f"{target.full_name} Transport",
+            role="volunteer",
+            verification_status="VERIFIED",
+            address=target.service_area or "Jaipur",
+            license_ref=target.license_ref,
+            contact_name=target.full_name,
+            contact_email=target.email,
+            storage_capabilities=["HOT_HELD"],
+            dietary_supported=["VEG", "NON_VEG"],
+            is_synthetic=False,
+        )
+        session.add(vol_org)
+        session.flush()
+        session.add(Membership(user_id=target.id, organisation_id=vol_org.id, role="volunteer"))
+        session.add(
+            TransportCapacity(
+                partner_org_id=vol_org.id,
+                driver_user_id=target.id,
+                mode="VOLUNTEER",
+                vehicle_type=target.vehicle_type or "Two-Wheeler / EV",
+                max_portions=120,
+                supports_hot=True,
+                supports_chilled=False,
+                available=True,
+                shift_active=True,
+                training_completed=True,
+                estimated_rate_paise=0,
+                is_synthetic=False,
+            )
+        )
 
     session.add(
         AuditEvent(
@@ -1168,12 +1201,12 @@ async def verify_organisation(
     return {"id": str(org.id), "verification_status": org.verification_status}
 
 
-@router.get("/organisations", summary="List organisations (scoped for non-admins)")
+@router.get("/organisations", summary="List organisations (Admin sees all; verified partner sees own org)")
 async def list_organisations(
-    actor: ActorContext = Depends(get_verified_actor),
+    actor: ActorContext = Depends(require_roles("admin", "donor", "receiver", "volunteer")),
     session: Session = Depends(db_session),
 ) -> list[dict[str, object]]:
-    if actor.role in {"admin", "safety_reviewer"}:
+    if actor.role == "admin":
         orgs = list(session.execute(select(Organisation)).scalars())
     elif actor.organisation_id is not None:
         org = session.get(Organisation, actor.organisation_id)

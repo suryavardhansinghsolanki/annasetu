@@ -701,7 +701,7 @@
         "tags": [
           "Auth & Organisations"
         ],
-        "summary": "List organisations (scoped for non-admins)",
+        "summary": "List organisations (Admin sees all; verified partner sees own org)",
         "operationId": "list_organisations_api_v1_organisations_get",
         "responses": {
           "200": {
@@ -1262,6 +1262,34 @@
         }
       }
     },
+    "/api/v1/donor/impact": {
+      "get": {
+        "tags": [
+          "Donations & Safety"
+        ],
+        "summary": "Scoped Donor monthly handover impact statement (not a tax receipt)",
+        "operationId": "get_donor_impact_api_v1_donor_impact_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Donor Impact Api V1 Donor Impact Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/demands": {
       "get": {
         "tags": [
@@ -1337,6 +1365,137 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/allocations": {
+      "get": {
+        "tags": [
+          "Demands & Receivers"
+        ],
+        "summary": "List scoped allocations for Receiver, Donor, or Admin",
+        "operationId": "list_allocations_api_v1_allocations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response List Allocations Api V1 Allocations Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/allocations/{allocation_id}/accept": {
+      "post": {
+        "tags": [
+          "Demands & Receivers"
+        ],
+        "summary": "Receiver accepts incoming allocation",
+        "operationId": "accept_allocation_route_api_v1_allocations__allocation_id__accept_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "allocation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Allocation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Accept Allocation Route Api V1 Allocations  Allocation Id  Accept Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocations/{allocation_id}/decline": {
+      "post": {
+        "tags": [
+          "Demands & Receivers"
+        ],
+        "summary": "Receiver declines allocation & releases portions",
+        "operationId": "decline_allocation_route_api_v1_allocations__allocation_id__decline_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "allocation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Allocation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Decline Allocation Route Api V1 Allocations  Allocation Id  Decline Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/demands/{demand_id}/fridge-stock": {
@@ -1447,6 +1606,93 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "tags": [
+          "Transport, Handover & Routing"
+        ],
+        "summary": "List transport jobs (volunteer sees only own assigned jobs)",
+        "operationId": "list_jobs_api_v1_jobs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response List Jobs Api V1 Jobs Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/volunteer/profile": {
+      "get": {
+        "tags": [
+          "Transport, Handover & Routing"
+        ],
+        "summary": "Get volunteer shift status, verified hours, and milestones",
+        "operationId": "get_volunteer_profile_api_v1_volunteer_profile_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Volunteer Profile Api V1 Volunteer Profile Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/volunteer/shift": {
+      "patch": {
+        "tags": [
+          "Transport, Handover & Routing"
+        ],
+        "summary": "Toggle active volunteer shift availability",
+        "operationId": "toggle_volunteer_shift_api_v1_volunteer_shift_patch",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Toggle Volunteer Shift Api V1 Volunteer Shift Patch"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/jobs/{job_id}/accept": {
@@ -1950,7 +2196,7 @@
         "tags": [
           "Events, WhatsApp, Funding, Passport & Impact"
         ],
-        "summary": "List simulated sponsor funds",
+        "summary": "List simulated sponsor funds (Admin only)",
         "operationId": "list_funds_api_v1_funds_get",
         "responses": {
           "200": {
@@ -2094,7 +2340,7 @@
         "tags": [
           "Events, WhatsApp, Funding, Passport & Impact"
         ],
-        "summary": "Admin/Coordinator operational dashboard",
+        "summary": "Admin/Coordinator operational dashboard (Admin only)",
         "operationId": "get_dashboard_api_v1_dashboard_get",
         "responses": {
           "200": {

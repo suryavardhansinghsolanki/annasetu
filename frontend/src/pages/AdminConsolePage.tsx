@@ -1,17 +1,55 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ShieldCheck, Sliders, UserCheck } from "lucide-react";
 import { SeoHead } from "../components/SeoHead";
 import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
-import { approveUserAccount, listAdminUsers, type AdminManagedUser } from "../lib/api";
+import {
+  approveUserAccount,
+  createAdminAccount,
+  fetchAdminAuditLog,
+  fetchAdminDashboardSummary,
+  fetchServerDonations,
+  fetchServerJobs,
+  fetchServerOrganisations,
+  listAdminUsers,
+  updateServerSafetyRules,
+  verifyServerOrganisation,
+  type AdminAuditItem,
+  type AdminManagedUser,
+  type ServerDonationItem,
+  type ServerJobItem,
+  type ServerOrgItem,
+} from "../lib/api";
 
 export function AdminConsolePage() {
   const [serverUsers, setServerUsers] = useState<AdminManagedUser[]>([]);
+  const [serverSummary, setServerSummary] = useState<Record<string, number> | null>(null);
+  const [serverAudit, setServerAudit] = useState<AdminAuditItem[]>([]);
+  const [serverOrgs, setServerOrgs] = useState<ServerOrgItem[]>([]);
+  const [serverDonations, setServerDonations] = useState<ServerDonationItem[]>([]);
+  const [serverJobs, setServerJobs] = useState<ServerJobItem[]>([]);
+  const [newAdminName, setNewAdminName] = useState("");
+  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [newAdminPassword, setNewAdminPassword] = useState("");
   const [userActionMsg, setUserActionMsg] = useState<string | null>(null);
+
   const loadUsers = useCallback(async () => {
     try {
-      setServerUsers(await listAdminUsers());
+      const [users, dash, audit, orgs, dons, jobsList] = await Promise.all([
+        listAdminUsers(),
+        fetchAdminDashboardSummary(),
+        fetchAdminAuditLog(),
+        fetchServerOrganisations(),
+        fetchServerDonations(),
+        fetchServerJobs(),
+      ]);
+      setServerUsers(users);
+      setServerSummary(dash);
+      setServerAudit(audit);
+      setServerOrgs(orgs);
+      setServerDonations(dons);
+      setServerJobs(jobsList);
     } catch {
       // Optional when backend API offline in isolated vitest
     }
@@ -20,10 +58,27 @@ export function AdminConsolePage() {
   useEffect(() => {
     void loadUsers();
   }, [loadUsers]);
+
+  const handleCreateAdmin = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await createAdminAccount({
+        full_name: newAdminName,
+        email: newAdminEmail,
+        password: newAdminPassword,
+      });
+      setUserActionMsg(`Provisioned Admin account: ${res.email}`);
+      setNewAdminName("");
+      setNewAdminEmail("");
+      setNewAdminPassword("");
+      await loadUsers();
+    } catch (err) {
+      setUserActionMsg(err instanceof Error ? err.message : "Failed to create admin.");
+    }
+  };
   const {
     organisations,
     batches,
-    demands,
     jobs,
     funds,
     safetyRules,
@@ -66,21 +121,45 @@ export function AdminConsolePage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
             <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
               <span className="text-stone-500">Organisations</span>
-              <p className="mt-1 text-xl font-extrabold text-stone-950">{organisations.length}</p>
+              <p className="mt-1 text-xl font-extrabold text-stone-950">
+                {serverOrgs.length || organisations.length}
+              </p>
             </div>
             <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
               <span className="text-stone-500">Donation Batches</span>
-              <p className="mt-1 text-xl font-extrabold text-brand-900">{batches.length}</p>
+              <p className="mt-1 text-xl font-extrabold text-brand-900">
+                {serverSummary?.batches_total ?? batches.length}
+              </p>
             </div>
             <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
-              <span className="text-stone-500">Receiver Demands</span>
-              <p className="mt-1 text-xl font-extrabold text-sky-900">{demands.length}</p>
+              <span className="text-stone-500">Confirmed Meals (Server)</span>
+              <p className="mt-1 text-xl font-extrabold text-sky-900">
+                {serverSummary?.confirmed_meals_delivered ?? 0}
+              </p>
             </div>
             <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
-              <span className="text-stone-500">Active / Total Jobs</span>
-              <p className="mt-1 text-xl font-extrabold text-indigo-900">{jobs.length}</p>
+              <span className="text-stone-500">Server / Demo Jobs</span>
+              <p className="mt-1 text-xl font-extrabold text-indigo-900">
+                {serverJobs.length + jobs.length}
+              </p>
             </div>
           </div>
+
+          {serverDonations.length > 0 && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 text-xs space-y-1">
+              <strong className="text-stone-900">
+                Live Server Batches ({serverDonations.length}) · Pending Orgs:{" "}
+                {serverSummary?.pending_org_verifications ?? 0}
+              </strong>
+              <div className="flex flex-wrap gap-2">
+                {serverDonations.slice(0, 6).map((sd) => (
+                  <span key={sd.id} className="rounded-lg border border-stone-200 bg-white px-2.5 py-1">
+                    <strong>{sd.code}</strong> · {sd.food_name} ({sd.status})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 text-xs">
             <div className="rounded-xl border border-stone-200 bg-stone-50 p-3.5 space-y-2">
@@ -193,6 +272,37 @@ export function AdminConsolePage() {
               ))
             )}
           </div>
+          <form onSubmit={(e) => void handleCreateAdmin(e)} className="grid grid-cols-1 gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3 sm:grid-cols-4 text-xs">
+            <input
+              type="text"
+              required
+              placeholder="New Admin Name"
+              value={newAdminName}
+              onChange={(e) => setNewAdminName(e.target.value)}
+              className="min-h-[38px] rounded-lg border border-stone-300 bg-white px-2.5"
+            />
+            <input
+              type="email"
+              required
+              placeholder="New Admin Email"
+              value={newAdminEmail}
+              onChange={(e) => setNewAdminEmail(e.target.value)}
+              className="min-h-[38px] rounded-lg border border-stone-300 bg-white px-2.5"
+            />
+            <input
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Password (min 8)"
+              value={newAdminPassword}
+              onChange={(e) => setNewAdminPassword(e.target.value)}
+              className="min-h-[38px] rounded-lg border border-stone-300 bg-white px-2.5"
+            />
+            <button type="submit" className="min-h-[38px] rounded-lg bg-brand-800 px-3 font-bold text-white">
+              Add Co-Admin
+            </button>
+          </form>
         </section>
 
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-4">
@@ -204,6 +314,46 @@ export function AdminConsolePage() {
           </div>
 
           <div className="space-y-2.5 text-xs">
+            {serverOrgs.map((so) => (
+              <div
+                key={so.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5"
+              >
+                <div>
+                  <strong className="text-sm text-stone-900">{so.name}</strong>
+                  <p className="text-stone-600">Role: {so.role} (Server DB)</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusPill status={so.verification_status as "PENDING"} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void (async () => {
+                        await verifyServerOrganisation(so.id, "VERIFIED");
+                        setUserActionMsg(`Verified server org ${so.name}.`);
+                        await loadUsers();
+                      })();
+                    }}
+                    className="min-h-[38px] rounded-lg bg-brand-800 px-3 font-bold text-white"
+                  >
+                    Verify Org
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void (async () => {
+                        await verifyServerOrganisation(so.id, "SUSPENDED");
+                        setUserActionMsg(`Suspended server org ${so.name}.`);
+                        await loadUsers();
+                      })();
+                    }}
+                    className="min-h-[38px] rounded-lg border border-red-300 bg-red-50 px-3 font-bold text-red-900"
+                  >
+                    Suspend Org
+                  </button>
+                </div>
+              </div>
+            ))}
             {organisations.map((org) => (
               <div
                 key={org.id}
@@ -358,12 +508,46 @@ export function AdminConsolePage() {
                 </label>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    await updateServerSafetyRules({
+                      version: `${safetyRules.version}-edited`,
+                      rules_json: safetyRules as unknown as Record<string, unknown>,
+                      weights_json: matchingWeights as unknown as Record<string, number>,
+                    });
+                    setUserActionMsg("Saved safety rules & matching weights to server DB.");
+                  } catch (err) {
+                    setUserActionMsg(err instanceof Error ? err.message : "Failed to save rules.");
+                  }
+                })();
+              }}
+              className="min-h-[40px] rounded-xl bg-brand-800 px-4 text-xs font-bold text-white"
+            >
+              Save Rules &amp; Weights to Server
+            </button>
           </section>
         </div>
 
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-bold text-stone-950">Append-Only Audit Trail</h2>
           <div className="mt-3 max-h-[300px] space-y-2 overflow-y-auto text-xs">
+            {serverAudit.map((ev) => (
+              <div key={ev.id} className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="font-mono text-brand-900">{ev.action}</strong>
+                  <span className="text-stone-500">
+                    {new Date(ev.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+                  </span>
+                </div>
+                <p className="mt-1 text-stone-800">{ev.detail}</p>
+                <p className="text-[11px] text-stone-500">
+                  Role: {ev.actor_role} · Entity: {ev.entity_type}:{ev.entity_id}
+                </p>
+              </div>
+            ))}
             {auditEvents.map((ev) => (
               <div key={ev.id} className="rounded-xl border border-stone-200 bg-stone-50 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

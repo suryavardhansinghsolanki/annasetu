@@ -17,7 +17,6 @@ from app.core.auth import (
     ActorContext,
     db_session,
     enforce_org_ownership,
-    get_current_actor,
     require_roles,
 )
 from app.core.config import SAFETY_DISCLAIMER, Settings
@@ -571,7 +570,7 @@ async def add_checkpoint(
 
 @router.get("/donations", summary="List donations scoped by role/organisation")
 async def list_donations(
-    actor: ActorContext = Depends(get_current_actor),
+    actor: ActorContext = Depends(require_roles("donor", "safety_reviewer", "admin")),
     session: Session = Depends(db_session),
 ) -> list[dict[str, object]]:
     if actor.role in {"admin", "safety_reviewer"}:
@@ -587,15 +586,86 @@ async def list_donations(
     else:
         rows = []
 
-    return [
-        {
-            "id": str(d.id),
-            "code": d.code,
-            "food_name": d.food_name,
-            "total_portions": d.total_portions,
-            "remaining_portions": d.remaining_portions,
-            "status": d.status,
-            "is_synthetic": d.is_synthetic,
-        }
-        for d in rows
-    ]
+    org_names = {
+        o.id: o.name
+        for o in session.execute(select(Organisation)).scalars()
+    }
+    results: list[dict[str, object]] = []
+    for d in rows:
+        screen = session.execute(
+            select(ScreeningResultRecord)
+            .where(ScreeningResultRecord.donation_id == d.id)
+            .order_by(ScreeningResultRecord.created_at.desc())
+        ).scalar_one_or_none()
+        results.append(
+            {
+                "id": str(d.id),
+                "code": d.code,
+                "donor_org_id": str(d.donor_org_id),
+                "donor_name": org_names.get(d.donor_org_id, "Donor Organisation"),
+                "food_name": d.food_name,
+                "category": d.category,
+                "dietary": d.dietary,
+                "total_portions": d.total_portions,
+                "remaining_portions": d.remaining_portions,
+                "unit": d.unit,
+                "prep_at": (d.prep_at if d.prep_at.tzinfo else d.prep_at.replace(tzinfo=UTC)).isoformat(),
+                "declared_use_by": (
+                    d.declared_use_by if d.declared_use_by.tzinfo else d.declared_use_by.replace(tzinfo=UTC)
+                ).isoformat(),
+                "pickup_window_end": (
+                    d.pickup_window_end
+                    if d.pickup_window_end.tzinfo
+                    else d.pickup_window_end.replace(tzinfo=UTC)
+                ).isoformat(),
+                "storage_class": d.storage_class,
+                "already_served": d.already_served,
+                "status": d.status,
+                "is_synthetic": d.is_synthetic,
+                "screening": {
+                    "decision": screen.decision if screen else "ELIGIBLE_FOR_FURTHER_CHECKS",
+                    "reason_codes": screen.reason_codes if screen else [],
+                    "reason_summary": screen.reason_summary if screen else "Pending screening.",
+                    "rule_version": screen.rule_version if screen else str(DEFAULT_RULES_CONFIG["version"]),
+                },
+            }
+        )
+    return results
+
+
+@router.get("/donor/impact", summary="Scoped Donor monthly handover impact statement (not a tax receipt)")
+async def get_donor_impact(
+    actor: ActorContext = Depends(require_roles("donor", "admin")),
+    session: Session = Depends(db_session),
+) -> dict[str, object]:
+    if actor.role == "admin":
+        donations = list(session.execute(select(Donation)).scalars())
+    elif actor.organisation_id is not None:
+        donations = list(
+            session.execute(select(Donation).where(Donation.donor_org_id == actor.organisation_id)).scalars()
+        )
+    else:
+        donations = []
+
+    donation_ids = [d.id for d in donations]
+    allocs = (
+        list(session.execute(select(Allocation).where(Allocation.donation_id.in_(donation_ids))).scalars())
+        if donation_ids
+        else []
+    )
+    confirmed_meals = sum(a.delivered_portions for a in allocs if a.status == "DELIVERED")
+    return {
+        "organisation_id": str(actor.organisation_id) if actor.organisation_id else None,
+        "total_batches": len(donations),
+        "eligible_or_planned_batches": sum(
+            1 for d in donations if d.status in {"ELIGIBLE", "PLANNED", "PARTIALLY_DELIVERED", "COMPLETED"}
+        ),
+        "rejected_batches": sum(1 for d in donations if d.status == "REJECTED"),
+        "offered_portions": sum(d.total_portions for d in donations),
+        "confirmed_meals_delivered": confirmed_meals,
+        "estimated_kg_saved": round(confirmed_meals * 0.35, 1),
+        "statement_notice": (
+            "Operational handover summary backed strictly by receiver-confirmed deliveries. "
+            "Not an 80G or tax-exemption certificate."
+        ),
+    }

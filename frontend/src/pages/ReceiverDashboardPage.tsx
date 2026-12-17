@@ -1,8 +1,21 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AlertOctagon, Refrigerator, Utensils } from "lucide-react";
 import { SeoHead } from "../components/SeoHead";
 import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
+import {
+  acceptServerAllocation,
+  acknowledgeServerRecall,
+  ApiClientError,
+  createServerDemand,
+  declineServerAllocation,
+  deliverServerJob,
+  fetchServerAllocations,
+  fetchServerDemands,
+  updateServerFridgeStock,
+  type ServerAllocationItem,
+  type ServerDemandItem,
+} from "../lib/api";
 import type { DietaryType, StorageClass } from "../types/annasetu";
 
 export function ReceiverDashboardPage() {
@@ -18,10 +31,33 @@ export function ReceiverDashboardPage() {
     acknowledgeRecall,
   } = useAnnaSetu();
 
+  const [serverDemands, setServerDemands] = useState<ServerDemandItem[]>([]);
+  const [serverAllocations, setServerAllocations] = useState<ServerAllocationItem[]>([]);
+  const [qrInputs, setQrInputs] = useState<Record<string, string>>({});
+  const [qtyInputs, setQtyInputs] = useState<Record<string, string>>({});
+
+  const loadReceiverLive = useCallback(async () => {
+    try {
+      const [dList, aList] = await Promise.all([fetchServerDemands(), fetchServerAllocations()]);
+      setServerDemands(dList);
+      setServerAllocations(aList);
+    } catch {
+      // Optional offline fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReceiverLive();
+  }, [loadReceiverLive]);
+
   const scopedAllocations =
     activeRole === "admin" || !activeOrgId
       ? allocations
       : allocations.filter((a) => a.receiverOrgId === activeOrgId);
+  const scopedDemands =
+    activeRole === "admin" || !activeOrgId
+      ? demands
+      : demands.filter((d) => d.receiverOrgId === activeOrgId);
 
   const [receiverName, setReceiverName] = useState("");
   const [requiredPortions, setRequiredPortions] = useState(80);
@@ -32,20 +68,44 @@ export function ReceiverDashboardPage() {
   const [fridgeNotes, setFridgeNotes] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!receiverName.trim()) return;
     const acceptedDietary: DietaryType[] = vegOnly ? ["VEG"] : ["VEG", "NON_VEG"];
+    const excluded = excludedAllergens
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    const caps: StorageClass[] = storageCaps.length > 0 ? storageCaps : ["AMBIENT"];
+
+    try {
+      const createdServer = await createServerDemand({
+        is_community_fridge: isFridge,
+        accepted_dietary: acceptedDietary,
+        excluded_allergens: excluded,
+        storage_capabilities: caps,
+        required_portions: Number(requiredPortions),
+        open_until: new Date(Date.now() + 5 * 3_600_000).toISOString(),
+        urgency: 0.85,
+      });
+      setMsg(`Demand saved on server (${createdServer.required_portions} portions).`);
+      setReceiverName("");
+      await loadReceiverLive();
+      return;
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 403) {
+        setMsg(`Blocked (${err.code}): ${err.message}`);
+        return;
+      }
+    }
+
+    if (!receiverName.trim()) return;
     const created = createReceiverDemand({
-      receiverOrgId: `org-rec-${Date.now()}`,
+      receiverOrgId: activeOrgId ?? `org-rec-${Date.now()}`,
       receiverName: receiverName.trim(),
       isCommunityFridge: isFridge,
       acceptedDietary,
-      excludedAllergens: excludedAllergens
-        .split(",")
-        .map((x) => x.trim())
-        .filter(Boolean),
-      storageCapabilities: storageCaps.length > 0 ? storageCaps : ["AMBIENT"],
+      excludedAllergens: excluded,
+      storageCapabilities: caps,
       requiredPortions: Number(requiredPortions),
       openUntilIso: new Date(Date.now() + 5 * 3_600_000).toISOString(),
       urgency: 0.85,
@@ -178,14 +238,113 @@ export function ReceiverDashboardPage() {
 
           <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-3">
             <h2 className="text-lg font-bold text-stone-950">
-              Incoming Allocations &amp; Recall Acknowledgements
+              Incoming Allocations &amp; Delivery Confirmation
             </h2>
-            {scopedAllocations.length === 0 ? (
+            {serverAllocations.length === 0 && scopedAllocations.length === 0 ? (
               <p className="rounded-xl bg-stone-50 p-4 text-xs text-stone-600">
                 No allocations assigned for your receiver organisation yet.
               </p>
             ) : (
               <div className="space-y-3">
+                {serverAllocations.map((sa) => (
+                  <div key={sa.id} className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 text-xs space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong className="text-stone-900">
+                        {sa.batch_code} · {sa.food_name} ({sa.receiver_name})
+                      </strong>
+                      <StatusPill status={sa.status as "RESERVED"} />
+                    </div>
+                    <p className="text-stone-700">
+                      Allocated: <strong>{sa.allocated_portions}</strong> · Delivered:{" "}
+                      <strong>{sa.delivered_portions}</strong> · Score: {sa.score.toFixed(2)}
+                    </p>
+                    {(sa.status === "RESERVED" || sa.status === "ASSIGNED") && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void (async () => {
+                              await acceptServerAllocation(sa.id);
+                              setMsg(`Accepted ${sa.allocated_portions} portions.`);
+                              await loadReceiverLive();
+                            })();
+                          }}
+                          className="min-h-[36px] rounded-lg bg-brand-800 px-3 text-xs font-bold text-white"
+                        >
+                          Accept Allocation
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void (async () => {
+                              await declineServerAllocation(sa.id);
+                              setMsg("Declined allocation & released portions back to pool.");
+                              await loadReceiverLive();
+                            })();
+                          }}
+                          className="min-h-[36px] rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-bold text-red-900"
+                        >
+                          Decline &amp; Release
+                        </button>
+                      </div>
+                    )}
+                    {sa.job_id && ["ACCEPTED", "ASSIGNED", "PICKED_UP"].includes(sa.status) && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          value={qrInputs[sa.id] ?? ""}
+                          onChange={(e) => setQrInputs((p) => ({ ...p, [sa.id]: e.target.value }))}
+                          placeholder="Delivery QR token..."
+                          className="min-h-[36px] flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          max={sa.allocated_portions}
+                          value={qtyInputs[sa.id] ?? String(sa.allocated_portions)}
+                          onChange={(e) => setQtyInputs((p) => ({ ...p, [sa.id]: e.target.value }))}
+                          className="min-h-[36px] w-20 rounded-lg border border-stone-300 bg-white px-2 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void (async () => {
+                              try {
+                                await deliverServerJob(
+                                  sa.job_id!,
+                                  qrInputs[sa.id] ?? "",
+                                  Number(qtyInputs[sa.id] ?? sa.allocated_portions)
+                                );
+                                setMsg("Delivery QR confirmed on server.");
+                                await loadReceiverLive();
+                              } catch (err) {
+                                setMsg(err instanceof Error ? err.message : "Delivery verification failed.");
+                              }
+                            })();
+                          }}
+                          className="min-h-[36px] rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white"
+                        >
+                          Confirm Delivery QR
+                        </button>
+                      </div>
+                    )}
+                    {sa.status === "HELD" && !sa.recall_acknowledged && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void (async () => {
+                            await acknowledgeServerRecall(sa.id);
+                            setMsg("Recall acknowledged on server.");
+                            await loadReceiverLive();
+                          })();
+                        }}
+                        className="min-h-[36px] rounded-lg bg-red-700 px-3 text-xs font-bold text-white"
+                      >
+                        Acknowledge Recall
+                      </button>
+                    )}
+                  </div>
+                ))}
                 {scopedAllocations.map((a) => (
                   <div key={a.id} className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -241,9 +400,52 @@ export function ReceiverDashboardPage() {
         </div>
 
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-bold text-stone-950">Active Receiver Demands &amp; Community Fridges</h2>
+          <h2 className="text-base font-bold text-stone-950">Own Receiver Demands &amp; Community Fridges</h2>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {demands.map((d) => (
+            {serverDemands.map((sd) => (
+              <div key={sd.id} className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 text-xs space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <strong className="text-stone-900">{sd.receiver_name}</strong>
+                  <span className="rounded-full bg-white px-2 py-0.5 font-bold text-stone-800 border border-stone-200">
+                    {sd.remaining_portions}/{sd.required_portions}
+                  </span>
+                </div>
+                <p className="text-stone-600">
+                  Dietary: {sd.accepted_dietary.join("/")} · Storage: {sd.storage_capabilities.join(", ")}
+                </p>
+                {sd.is_community_fridge && (
+                  <div className="space-y-1.5 border-t border-stone-200 pt-2">
+                    <p className="font-semibold text-brand-900">Fridge Stock: {sd.fridge_stock_note ?? "Empty"}</p>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={fridgeNotes[sd.id] ?? ""}
+                        onChange={(e) => setFridgeNotes((p) => ({ ...p, [sd.id]: e.target.value }))}
+                        placeholder="Update fridge stock..."
+                        className="min-h-[36px] flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const txt = fridgeNotes[sd.id]?.trim();
+                          if (txt) {
+                            void (async () => {
+                              await updateServerFridgeStock(sd.id, txt);
+                              setMsg("Updated community fridge stock on server.");
+                              await loadReceiverLive();
+                            })();
+                          }
+                        }}
+                        className="min-h-[36px] rounded-lg bg-brand-800 px-2.5 text-xs font-bold text-white"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+            {scopedDemands.map((d) => (
               <div key={d.id} className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <strong className="text-stone-900">{d.receiverName}</strong>

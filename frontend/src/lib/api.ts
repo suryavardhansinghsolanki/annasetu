@@ -287,6 +287,329 @@ export async function approveUserAccount(
   );
 }
 
+export async function createAdminAccount(input: {
+  email: string;
+  full_name: string;
+  password: string;
+}): Promise<{ id: string; email: string; role: UserRole }> {
+  return apiRequest(
+    "/api/v1/admin/admins",
+    { method: "POST", body: JSON.stringify(input) },
+    true
+  );
+}
+
+export interface ServerDonationItem {
+  id: string;
+  code: string;
+  donor_org_id: string;
+  donor_name: string;
+  food_name: string;
+  category: string;
+  dietary: "VEG" | "NON_VEG";
+  total_portions: number;
+  remaining_portions: number;
+  unit: string;
+  prep_at: string;
+  declared_use_by: string;
+  pickup_window_end: string;
+  storage_class: string;
+  already_served: boolean;
+  status: string;
+  is_synthetic: boolean;
+  screening: {
+    decision: string;
+    reason_codes: string[];
+    reason_summary: string;
+    rule_version: string;
+  };
+}
+
+export interface DonorImpactSummary {
+  organisation_id: string | null;
+  total_batches: number;
+  eligible_or_planned_batches: number;
+  rejected_batches: number;
+  offered_portions: number;
+  confirmed_meals_delivered: number;
+  estimated_kg_saved: number;
+  statement_notice: string;
+}
+
+export interface ServerDemandItem {
+  id: string;
+  receiver_org_id: string;
+  receiver_name: string;
+  is_community_fridge: boolean;
+  accepted_dietary: string[];
+  excluded_allergens: string[];
+  storage_capabilities: string[];
+  required_portions: number;
+  remaining_portions: number;
+  open_until: string;
+  fridge_stock_note: string | null;
+  status: string;
+  is_synthetic: boolean;
+}
+
+export interface ServerAllocationItem {
+  id: string;
+  donation_id: string;
+  batch_code: string;
+  food_name: string;
+  dietary: string;
+  demand_id: string;
+  receiver_org_id: string;
+  receiver_name: string;
+  allocated_portions: number;
+  delivered_portions: number;
+  residual_portions: number;
+  score: number;
+  status: string;
+  recall_acknowledged: boolean;
+  job_id: string | null;
+  is_synthetic: boolean;
+}
+
+export interface ServerJobItem {
+  id: string;
+  allocation_id: string;
+  donation_id: string;
+  driver_user_id: string;
+  batch_code: string;
+  food_name: string;
+  pickup_label: string;
+  drop_label: string;
+  allocated_portions: number;
+  distance_km: number;
+  eta_minutes: number;
+  estimated_cost_paise: number;
+  status: string;
+  offer_expires_at: string;
+  is_synthetic: boolean;
+}
+
+export interface VolunteerProfileInfo {
+  user_id: string;
+  full_name: string;
+  shift_active: boolean;
+  available: boolean;
+  vehicle_type: string;
+  max_portions: number;
+  delivered_jobs_count: number;
+  confirmed_portions_delivered: number;
+  service_hours: number;
+  milestone_badge: string;
+  certificate_eligible: boolean;
+}
+
+export interface AdminAuditItem {
+  id: string;
+  actor_role: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  new_state: string | null;
+  detail: string;
+  created_at: string;
+}
+
+export interface ServerOrgItem {
+  id: string;
+  name: string;
+  role: string;
+  verification_status: string;
+  is_synthetic: boolean;
+}
+
+export async function fetchServerDonations(): Promise<ServerDonationItem[]> {
+  return apiRequest<ServerDonationItem[]>("/api/v1/donations", { method: "GET" }, true);
+}
+
+export async function createServerDonation(input: Record<string, unknown>): Promise<{
+  id: string;
+  code: string;
+  status: string;
+  screening: { decision: string; reason_codes: string[]; reason_summary: string };
+}> {
+  return apiRequest("/api/v1/donations", { method: "POST", body: JSON.stringify(input) }, true);
+}
+
+export async function uploadDonationEvidence(file: File): Promise<{
+  storage_key: string;
+  sha256_hash: string;
+}> {
+  const form = new FormData();
+  form.append("file", file);
+  const csrf = getCookieValue("annasetu_csrf");
+  const headers = new Headers({ Accept: "application/json" });
+  if (csrf) headers.set("X-CSRF-Token", csrf);
+  const resp = await fetch(`${API_BASE}/api/v1/donations/evidence`, {
+    method: "POST",
+    body: form,
+    headers,
+    credentials: "include",
+  });
+  const payload = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!resp.ok) {
+    throw new ApiClientError(
+      resp.status,
+      typeof payload.code === "string" ? payload.code : "UPLOAD_FAILED",
+      typeof payload.message === "string" ? payload.message : "Upload failed."
+    );
+  }
+  return payload as { storage_key: string; sha256_hash: string };
+}
+
+export async function fetchDonorImpact(): Promise<DonorImpactSummary> {
+  return apiRequest<DonorImpactSummary>("/api/v1/donor/impact", { method: "GET" }, true);
+}
+
+export async function reviewServerDonation(
+  donationId: string,
+  decision: "APPROVE" | "REJECT" | "HOLD",
+  note: string
+): Promise<{ id: string; status: string }> {
+  return apiRequest(
+    `/api/v1/donations/${donationId}/review`,
+    { method: "POST", body: JSON.stringify({ decision, note }) },
+    true
+  );
+}
+
+export async function recallServerDonation(donationId: string, reason: string): Promise<void> {
+  await apiRequest(
+    `/api/v1/donations/${donationId}/recall`,
+    { method: "POST", body: JSON.stringify({ reason }) },
+    true
+  );
+}
+
+export async function addServerCheckpoint(
+  donationId: string,
+  stage: "PICKUP" | "TRANSIT" | "DELIVERY",
+  measured_celsius: number,
+  note: string
+): Promise<void> {
+  await apiRequest(
+    `/api/v1/donations/${donationId}/checkpoints`,
+    { method: "POST", body: JSON.stringify({ stage, measured_celsius, note }) },
+    true
+  );
+}
+
+export async function fetchServerDemands(): Promise<ServerDemandItem[]> {
+  return apiRequest<ServerDemandItem[]>("/api/v1/demands", { method: "GET" }, true);
+}
+
+export async function createServerDemand(input: Record<string, unknown>): Promise<ServerDemandItem> {
+  return apiRequest("/api/v1/demands", { method: "POST", body: JSON.stringify(input) }, true);
+}
+
+export async function updateServerFridgeStock(demandId: string, stock_note: string): Promise<void> {
+  await apiRequest(
+    `/api/v1/demands/${demandId}/fridge-stock`,
+    { method: "PATCH", body: JSON.stringify({ stock_note }) },
+    true
+  );
+}
+
+export async function fetchServerAllocations(): Promise<ServerAllocationItem[]> {
+  return apiRequest<ServerAllocationItem[]>("/api/v1/allocations", { method: "GET" }, true);
+}
+
+export async function acceptServerAllocation(allocationId: string): Promise<void> {
+  await apiRequest(`/api/v1/allocations/${allocationId}/accept`, { method: "POST" }, true);
+}
+
+export async function declineServerAllocation(allocationId: string): Promise<void> {
+  await apiRequest(`/api/v1/allocations/${allocationId}/decline`, { method: "POST" }, true);
+}
+
+export async function acknowledgeServerRecall(allocationId: string): Promise<void> {
+  await apiRequest(`/api/v1/allocations/${allocationId}/recall-ack`, { method: "POST" }, true);
+}
+
+export async function deliverServerJob(
+  jobId: string,
+  qr_token: string,
+  received_qty: number,
+  residual_reason?: string
+): Promise<void> {
+  await apiRequest(
+    `/api/v1/jobs/${jobId}/deliver`,
+    {
+      method: "POST",
+      body: JSON.stringify({ qr_token, received_qty, residual_reason: residual_reason || null }),
+    },
+    true
+  );
+}
+
+export async function fetchServerJobs(): Promise<ServerJobItem[]> {
+  return apiRequest<ServerJobItem[]>("/api/v1/jobs", { method: "GET" }, true);
+}
+
+export async function acceptServerJob(jobId: string): Promise<void> {
+  await apiRequest(`/api/v1/jobs/${jobId}/accept`, { method: "POST" }, true);
+}
+
+export async function cancelServerJob(jobId: string, reason: string): Promise<{ replanned: boolean }> {
+  return apiRequest(`/api/v1/jobs/${jobId}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }, true);
+}
+
+export async function pickupServerJob(jobId: string, otp_code: string, actual_qty: number): Promise<void> {
+  await apiRequest(
+    `/api/v1/jobs/${jobId}/pickup`,
+    { method: "POST", body: JSON.stringify({ otp_code, actual_qty }) },
+    true
+  );
+}
+
+export async function fetchVolunteerProfile(): Promise<VolunteerProfileInfo> {
+  return apiRequest<VolunteerProfileInfo>("/api/v1/volunteer/profile", { method: "GET" }, true);
+}
+
+export async function toggleServerVolunteerShift(): Promise<{ shift_active: boolean }> {
+  return apiRequest("/api/v1/volunteer/shift", { method: "PATCH" }, true);
+}
+
+export async function fetchSafetyRulesReadOnly(): Promise<{
+  notice: string;
+  version: string;
+  rules: Record<string, unknown>;
+  weights: Record<string, number>;
+}> {
+  return apiRequest("/api/v1/admin/rules", { method: "GET" }, true);
+}
+
+export async function updateServerSafetyRules(input: {
+  version: string;
+  rules_json: Record<string, unknown>;
+  weights_json: Record<string, number>;
+}): Promise<void> {
+  await apiRequest("/api/v1/admin/rules", { method: "PUT", body: JSON.stringify(input) }, true);
+}
+
+export async function fetchAdminDashboardSummary(): Promise<Record<string, number>> {
+  return apiRequest("/api/v1/dashboard", { method: "GET" }, true);
+}
+
+export async function fetchAdminAuditLog(): Promise<AdminAuditItem[]> {
+  return apiRequest<AdminAuditItem[]>("/api/v1/admin/audit", { method: "GET" }, true);
+}
+
+export async function fetchServerOrganisations(): Promise<ServerOrgItem[]> {
+  return apiRequest<ServerOrgItem[]>("/api/v1/organisations", { method: "GET" }, true);
+}
+
+export async function verifyServerOrganisation(
+  orgId: string,
+  status: "VERIFIED" | "SUSPENDED"
+): Promise<void> {
+  await apiRequest(`/api/v1/organisations/${orgId}/verify`, { method: "POST", body: JSON.stringify({ status }) }, true);
+}
+
 export function formatUtcAsIst(isoUtc: string): string {
   const date = new Date(isoUtc);
   if (Number.isNaN(date.getTime())) {

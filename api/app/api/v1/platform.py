@@ -158,9 +158,9 @@ async def whatsapp_webhook(
     }
 
 
-@router.get("/funds", summary="List simulated sponsor funds")
+@router.get("/funds", summary="List simulated sponsor funds (Admin only)")
 async def list_funds(
-    actor: ActorContext = Depends(get_current_actor),
+    actor: ActorContext = Depends(require_roles("admin")),
     session: Session = Depends(db_session),
 ) -> dict[str, object]:
     pools = list(session.execute(select(FundPool)).scalars())
@@ -289,9 +289,9 @@ async def get_passport(
     }
 
 
-@router.get("/dashboard", summary="Admin/Coordinator operational dashboard")
+@router.get("/dashboard", summary="Admin/Coordinator operational dashboard (Admin only)")
 async def get_dashboard(
-    actor: ActorContext = Depends(require_roles("admin", "safety_reviewer")),
+    actor: ActorContext = Depends(require_roles("admin")),
     session: Session = Depends(db_session),
 ) -> dict[str, object]:
     donations = list(session.execute(select(Donation)).scalars())

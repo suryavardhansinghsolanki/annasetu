@@ -213,23 +213,54 @@ def main() -> int:
             page.get_by_text("priya.vol@annasetu.in").wait_for(timeout=5000)
             page.get_by_role("button", name="Approve User").first.click()
             page.get_by_text("Approved priya.vol@annasetu.in").wait_for(timeout=5000)
+            page.wait_for_load_state("networkidle", timeout=5000)
 
-            # Priya logs in with real email + password and reaches /volunteer unlocked
+            # Priya logs in with real email + password and reaches /volunteer unlocked + toggles server shift
             page.get_by_role("button", name="Switch / Logout").click()
             page.get_by_label("Email *").fill("priya.vol@annasetu.in")
             page.get_by_label("Password *").fill("VolunteerPass!2026")
             page.get_by_role("button", name="Sign In with Password", exact=True).click()
             page.get_by_text("Transport Job Offers & Replanning").wait_for(timeout=5000)
+            page.get_by_role("button", name="End Server Shift").wait_for(timeout=5000)
+            page.get_by_role("button", name="End Server Shift").click()
+            page.get_by_role("button", name="Start Server Shift").wait_for(timeout=5000)
+
+            # 6c. Test Donor & Safety Reviewer live server portals + Safety Reviewer 403 on /admin & /sponsor
+            page.get_by_role("button", name="Switch / Logout").click()
+            page.get_by_role("button", name="Donor (Hotel / Caterer)").click()
+            page.get_by_role("button", name="Submit Surplus & Run Safety Screening").wait_for(timeout=5000)
+            page.get_by_role("button", name="Submit Surplus & Run Safety Screening").click()
+            page.get_by_text("Saved to server").wait_for(timeout=5000)
+            page.wait_for_load_state("networkidle", timeout=5000)
+
+            page.get_by_role("button", name="Switch / Logout").click()
+            page.get_by_role("button", name="Safety Reviewer").click()
+            page.get_by_text("Safety Screening & Reviewer Queue").wait_for(timeout=5000)
+            page.get_by_role("button", name="Approve Batch").first.click()
+            page.get_by_text("on server.").wait_for(timeout=5000)
+            page.wait_for_load_state("networkidle", timeout=5000)
+            page.goto("http://127.0.0.1:4173/admin", wait_until="domcontentloaded")
+            page.get_by_text("403 — Access Restricted for Role: safety_reviewer").wait_for(timeout=5000)
+            page.goto("http://127.0.0.1:4173/sponsor", wait_until="domcontentloaded")
+            page.get_by_text("403 — Access Restricted for Role: safety_reviewer").wait_for(timeout=5000)
 
             # Switch back to Admin for full 15-route Desktop & 360px Mobile overflow checks
             page.get_by_role("button", name="Switch / Logout").click()
             page.get_by_role("button", name="Admin / Zone Coordinator").click()
             page.get_by_text("Admin Master Console (Full Platform Access)").wait_for(timeout=5000)
+            page.get_by_text("priya.vol@annasetu.in").wait_for(timeout=8000)
+            page.wait_for_load_state("networkidle", timeout=5000)
 
             # 7. Check ALL 15 routes on Desktop (1280px) AND Mobile (360px) for zero horizontal overflow
             for route in ALL_ROUTES:
-                page.goto(f"http://127.0.0.1:4173{route}", wait_until="domcontentloaded")
-                page.wait_for_timeout(350)
+                page.goto(f"http://127.0.0.1:4173{route}", wait_until="load")
+                page.locator("h1").first.wait_for(timeout=8000)
+                if route == "/admin":
+                    page.get_by_text("priya.vol@annasetu.in").wait_for(timeout=8000)
+                if route != "/routes":
+                    page.wait_for_load_state("networkidle", timeout=5000)
+                else:
+                    page.wait_for_timeout(600)
                 overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
                 assert not overflow, f"Desktop horizontal overflow detected on {route}"
 
@@ -244,9 +275,16 @@ def main() -> int:
             m_btn.click()
             m_page.get_by_text("Admin Master Console (Full Platform Access)").wait_for(timeout=10000)
             m_page.get_by_text("priya.vol@annasetu.in").wait_for(timeout=10000)
+            m_page.wait_for_load_state("networkidle", timeout=5000)
             for route in ALL_ROUTES:
-                m_page.goto(f"http://127.0.0.1:4173{route}", wait_until="domcontentloaded")
-                m_page.wait_for_timeout(350)
+                m_page.goto(f"http://127.0.0.1:4173{route}", wait_until="load")
+                m_page.locator("h1").first.wait_for(timeout=8000)
+                if route == "/admin":
+                    m_page.get_by_text("priya.vol@annasetu.in").wait_for(timeout=8000)
+                if route != "/routes":
+                    m_page.wait_for_load_state("networkidle", timeout=5000)
+                else:
+                    m_page.wait_for_timeout(600)
                 overflow = m_page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
                 assert not overflow, f"360px mobile horizontal overflow detected on {route}"
 

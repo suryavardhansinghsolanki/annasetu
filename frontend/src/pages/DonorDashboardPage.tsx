@@ -1,10 +1,19 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Download, PackagePlus, Sparkles, Upload } from "lucide-react";
 import { SeoHead } from "../components/SeoHead";
 import { SpoilageTimerBadge } from "../components/SpoilageTimerBadge";
 import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
+import {
+  ApiClientError,
+  createServerDonation,
+  fetchDonorImpact,
+  fetchServerDonations,
+  uploadDonationEvidence,
+  type DonorImpactSummary,
+  type ServerDonationItem,
+} from "../lib/api";
 import { simpleDeterministicHash } from "../lib/engines";
 import type { DietaryType, FoodCategory, StorageClass } from "../types/annasetu";
 
@@ -47,8 +56,29 @@ const QUICK_TEMPLATES: Array<{
 ];
 
 export function DonorDashboardPage() {
-  const { organisations, batches, allocations, createDonationBatch } = useAnnaSetu();
+  const { activeRole, activeOrgId, organisations, batches, allocations, createDonationBatch } = useAnnaSetu();
   const donorOrgs = organisations.filter((o) => o.role === "donor");
+  const [serverDonations, setServerDonations] = useState<ServerDonationItem[]>([]);
+  const [serverImpact, setServerImpact] = useState<DonorImpactSummary | null>(null);
+  const [photoStorageKey, setPhotoStorageKey] = useState<string | null>(null);
+  const [loadingLive, setLoadingLive] = useState(false);
+
+  const loadDonorLive = useCallback(async () => {
+    setLoadingLive(true);
+    try {
+      const [donList, imp] = await Promise.all([fetchServerDonations(), fetchDonorImpact()]);
+      setServerDonations(donList);
+      setServerImpact(imp);
+    } catch {
+      // Fallback to local seed view when backend offline
+    } finally {
+      setLoadingLive(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDonorLive();
+  }, [loadDonorLive]);
 
   const [donorOrgId, setDonorOrgId] = useState(donorOrgs[0]?.id ?? "");
   const [foodName, setFoodName] = useState("Dal Tadka, Rice & Roti");
@@ -99,47 +129,92 @@ export function DonorDashboardPage() {
     const sig = Array.from(bytes.slice(0, 128)).join(",");
     setPhotoHash(simpleDeterministicHash(`${file.name}:${file.size}:${sig}`));
     setPhotoName(file.name);
-    setSubmitFeedback(`Photo "${file.name}" hashed locally for duplicate-image detection.`);
+    try {
+      const uploaded = await uploadDonationEvidence(file);
+      setPhotoStorageKey(uploaded.storage_key);
+      setPhotoHash(uploaded.sha256_hash);
+      setSubmitFeedback(`Photo "${file.name}" uploaded to private storage (SHA-256 verified).`);
+    } catch {
+      setSubmitFeedback(`Photo "${file.name}" hashed locally for duplicate-image detection.`);
+    }
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const now = Date.now();
     const prepAtIso = new Date(now - minutesSinceCooked * 60_000).toISOString();
     const declaredUseByIso = new Date(now + useByHoursFromNow * 3_600_000).toISOString();
     const pickupWindowEndIso = new Date(now + 90 * 60_000).toISOString();
+    const parsedAllergens = allergensText
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
 
-    const created = createDonationBatch({
-      donorOrgId: selectedDonor?.id ?? donorOrgId,
-      foodName,
-      category,
-      dietary,
-      totalPortions: Number(totalPortions),
-      unit: "portions",
-      prepAtIso,
-      declaredUseByIso,
-      pickupWindowEndIso,
-      storageClass,
-      handlingHistory,
-      alreadyServedToCustomers: alreadyServed,
-      allergensDeclared,
-      allergensList: allergensText
-        .split(",")
-        .map((x) => x.trim())
-        .filter(Boolean),
-      temperatureCelsius: temperatureCelsius.trim() ? Number(temperatureCelsius) : null,
-      photoHash: photoHash.trim() || null,
-      donorDeclarationAccepted: declarationAccepted,
-    });
+    try {
+      const serverCreated = await createServerDonation({
+        food_name: foodName,
+        category,
+        dietary,
+        total_portions: Number(totalPortions),
+        unit: "portions",
+        prep_at: prepAtIso,
+        declared_use_by: declaredUseByIso,
+        pickup_window_end: pickupWindowEndIso,
+        storage_class: storageClass,
+        handling_history: handlingHistory,
+        already_served: alreadyServed,
+        allergens_declared: allergensDeclared,
+        allergens_list: parsedAllergens,
+        temperature_celsius: temperatureCelsius.trim() ? Number(temperatureCelsius) : null,
+        photo_storage_key: photoStorageKey,
+        photo_hash: photoHash.trim() || null,
+        donor_declaration: declarationAccepted,
+      });
+      setSubmitFeedback(
+        `Saved to server (${serverCreated.code}) -> Status: ${serverCreated.status} (${serverCreated.screening.reason_summary})`
+      );
+      await loadDonorLive();
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 403) {
+        setSubmitFeedback(`Blocked (${err.code}): ${err.message}`);
+        return;
+      }
+      const created = createDonationBatch({
+        donorOrgId: selectedDonor?.id ?? donorOrgId,
+        foodName,
+        category,
+        dietary,
+        totalPortions: Number(totalPortions),
+        unit: "portions",
+        prepAtIso,
+        declaredUseByIso,
+        pickupWindowEndIso,
+        storageClass,
+        handlingHistory,
+        alreadyServedToCustomers: alreadyServed,
+        allergensDeclared,
+        allergensList: parsedAllergens,
+        temperatureCelsius: temperatureCelsius.trim() ? Number(temperatureCelsius) : null,
+        photoHash: photoHash.trim() || null,
+        donorDeclarationAccepted: declarationAccepted,
+      });
 
-    setSubmitFeedback(
-      `Batch ${created.code} created -> Status: ${created.status} (${created.screening.reasonSummary})`
-    );
+      setSubmitFeedback(
+        `Batch ${created.code} created -> Status: ${created.status} (${created.screening.reasonSummary})`
+      );
+    }
   };
 
-  const confirmedMealsForDonor = allocations
-    .filter((a) => a.status === "DELIVERED")
-    .reduce((sum, a) => sum + a.deliveredPortions, 0);
+  const scopedLocalBatches =
+    activeRole === "admin" || !activeOrgId
+      ? batches
+      : batches.filter((b) => b.donorOrgId === activeOrgId);
+
+  const confirmedMealsForDonor =
+    serverImpact?.confirmed_meals_delivered ??
+    allocations
+      .filter((a) => a.status === "DELIVERED")
+      .reduce((sum, a) => sum + a.deliveredPortions, 0);
 
   const exportStatement = () => {
     const payload = {
@@ -476,9 +551,46 @@ export function DonorDashboardPage() {
         </div>
 
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-bold text-stone-950">Donor Batches &amp; Live Spoilage Timers</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-stone-950">
+              Own Organisation Donations &amp; Live Spoilage Timers
+            </h2>
+            <span className="text-xs text-stone-500">
+              {loadingLive ? "Syncing server batches..." : `${serverDonations.length} server batch(es)`}
+            </span>
+          </div>
           <div className="mt-3 space-y-3">
-            {batches.map((b) => (
+            {serverDonations.map((d) => (
+              <div key={d.id} className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-mono font-bold text-brand-900">{d.code}</span>{" "}
+                    <strong className="text-sm text-stone-900">{d.food_name}</strong>
+                    <span className="ml-2 text-xs text-stone-600">
+                      ({d.remaining_portions}/{d.total_portions} {d.unit} · {d.dietary} · {d.storage_class})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to={`/passport/${d.id}`}
+                      className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-bold text-stone-800"
+                    >
+                      Passport
+                    </Link>
+                    <StatusPill status={d.status as "SUBMITTED"} />
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <SpoilageTimerBadge
+                    prepAtIso={d.prep_at}
+                    declaredUseByIso={d.declared_use_by}
+                    category={d.category as FoodCategory}
+                  />
+                  <span className="text-xs text-stone-600">{d.screening.reason_summary}</span>
+                </div>
+              </div>
+            ))}
+            {scopedLocalBatches.map((b) => (
               <div key={b.id} className="rounded-xl border border-stone-200 bg-stone-50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>

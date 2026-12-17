@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth import (
@@ -17,7 +19,16 @@ from app.core.auth import (
 )
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.db.models import Allocation, AuditEvent, Demand, Donation, PassportEvent, TransportJob
+from app.db.models import (
+    Allocation,
+    AuditEvent,
+    Demand,
+    Donation,
+    Organisation,
+    PassportEvent,
+    TransportCapacity,
+    TransportJob,
+)
 from app.services.funding import approve_and_settle_job_payout, release_job_reservation
 from app.services.handover import process_delivery_handover, process_pickup_handover
 from app.services.matching import plan_and_reserve_batch
@@ -63,6 +74,142 @@ class OptimiseRouteBody(BaseModel):
     start_lng: float = 75.7873
     vehicle_capacity: int = Field(gt=0, default=200)
     tasks: list[RouteTaskInput]
+
+
+@router.get("/jobs", summary="List transport jobs (volunteer sees only own assigned jobs)")
+async def list_jobs(
+    actor: ActorContext = Depends(require_roles("volunteer", "admin")),
+    session: Session = Depends(db_session),
+) -> list[dict[str, object]]:
+    if actor.role == "admin":
+        rows = list(session.execute(select(TransportJob).order_by(TransportJob.created_at.desc())).scalars())
+    else:
+        rows = list(
+            session.execute(
+                select(TransportJob)
+                .where(TransportJob.driver_user_id == actor.user_id)
+                .order_by(TransportJob.created_at.desc())
+            ).scalars()
+        )
+
+    donations = {d.id: d for d in session.execute(select(Donation)).scalars()}
+    allocs = {a.id: a for a in session.execute(select(Allocation)).scalars()}
+    orgs = {o.id: o for o in session.execute(select(Organisation)).scalars()}
+
+    result: list[dict[str, object]] = []
+    for j in rows:
+        don = donations.get(j.donation_id)
+        alloc = allocs.get(j.allocation_id)
+        pickup_org = orgs.get(don.donor_org_id) if don else None
+        drop_org = orgs.get(alloc.receiver_org_id) if alloc else None
+        result.append(
+            {
+                "id": str(j.id),
+                "allocation_id": str(j.allocation_id),
+                "donation_id": str(j.donation_id),
+                "driver_user_id": str(j.driver_user_id),
+                "batch_code": don.code if don else "",
+                "food_name": don.food_name if don else "",
+                "pickup_label": pickup_org.address if pickup_org else "Verified Donor Kitchen",
+                "drop_label": drop_org.address if drop_org else "Verified Shelter",
+                "allocated_portions": alloc.allocated_portions if alloc else 0,
+                "distance_km": j.distance_km,
+                "eta_minutes": j.eta_minutes,
+                "estimated_cost_paise": j.estimated_cost_paise,
+                "status": j.status,
+                "offer_expires_at": (
+                    j.offer_expires_at if j.offer_expires_at.tzinfo else j.offer_expires_at.replace(tzinfo=UTC)
+                ).isoformat(),
+                "is_synthetic": j.is_synthetic,
+            }
+        )
+    return result
+
+
+@router.get("/volunteer/profile", summary="Get volunteer shift status, verified hours, and milestones")
+async def get_volunteer_profile(
+    actor: ActorContext = Depends(require_roles("volunteer", "admin")),
+    session: Session = Depends(db_session),
+) -> dict[str, object]:
+    caps = list(
+        session.execute(
+            select(TransportCapacity).where(TransportCapacity.driver_user_id == actor.user_id)
+        ).scalars()
+    )
+    delivered_jobs = list(
+        session.execute(
+            select(TransportJob).where(
+                TransportJob.driver_user_id == actor.user_id,
+                TransportJob.status == "DELIVERED",
+            )
+        ).scalars()
+    )
+    alloc_ids = [j.allocation_id for j in delivered_jobs]
+    delivered_portions = 0
+    if alloc_ids:
+        delivered_portions = sum(
+            a.delivered_portions
+            for a in session.execute(select(Allocation).where(Allocation.id.in_(alloc_ids))).scalars()
+        )
+    service_hours = round(sum(max(j.eta_minutes, 15) for j in delivered_jobs) / 60.0, 2)
+    badge = (
+        "Gold Rescue Rider"
+        if len(delivered_jobs) >= 10
+        else "Silver Rescue Rider"
+        if len(delivered_jobs) >= 3
+        else "Verified Rescue Volunteer"
+    )
+    primary_cap = caps[0] if caps else None
+    return {
+        "user_id": str(actor.user_id),
+        "full_name": actor.full_name,
+        "shift_active": primary_cap.shift_active if primary_cap else False,
+        "available": primary_cap.available if primary_cap else False,
+        "vehicle_type": primary_cap.vehicle_type if primary_cap else "Two-Wheeler / EV",
+        "max_portions": primary_cap.max_portions if primary_cap else 120,
+        "delivered_jobs_count": len(delivered_jobs),
+        "confirmed_portions_delivered": delivered_portions,
+        "service_hours": service_hours,
+        "milestone_badge": badge,
+        "certificate_eligible": len(delivered_jobs) > 0,
+    }
+
+
+@router.patch("/volunteer/shift", summary="Toggle active volunteer shift availability")
+async def toggle_volunteer_shift(
+    request: Request,
+    actor: ActorContext = Depends(require_roles("volunteer", "admin")),
+    session: Session = Depends(db_session),
+) -> dict[str, object]:
+    caps = list(
+        session.execute(
+            select(TransportCapacity).where(TransportCapacity.driver_user_id == actor.user_id)
+        ).scalars()
+    )
+    if not caps:
+        raise AppError(
+            status_code=404,
+            code="TRANSPORT_CAPACITY_NOT_FOUND",
+            message="No transport vehicle profile is registered for this volunteer.",
+        )
+    new_state = not caps[0].shift_active
+    for c in caps:
+        c.shift_active = new_state
+        c.available = new_state
+    session.add(
+        AuditEvent(
+            actor_user_id=actor.user_id,
+            actor_role=actor.role,
+            action="VOLUNTEER_SHIFT_TOGGLED",
+            entity_type="volunteer",
+            entity_id=str(actor.user_id),
+            new_state="ACTIVE" if new_state else "OFF_SHIFT",
+            request_id=getattr(request.state, "request_id", "unknown"),
+            detail=f"Volunteer shift toggled to {'ACTIVE' if new_state else 'OFF_SHIFT'}.",
+        )
+    )
+    session.commit()
+    return {"shift_active": new_state, "available": new_state}
 
 
 @router.post("/jobs/{job_id}/accept", summary="Driver accepts transport job offer")

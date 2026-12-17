@@ -1,13 +1,24 @@
 # PROGRESS.md — AnnaSetu Build Log
 
 ## Current Status
-- **Active Phase:** Phase 2 Complete (Auth & RBAC Core) — Waiting for `next phase` (Phase 3: Role Portals)
+- **Active Phase:** Phase 3 Complete (5 Role Portals + Supabase DDL Generated) — Waiting for `next phase` (Phase 4: UI Redesign)
 - **Last Updated:** 2026-12-18
-- **Next Gate:** Push to GitHub (`suryavardhansinghsolanki/annasetu`) + confirm `next phase`.
+- **Next Gate:** Run `db/supabase_schema.sql` in Supabase SQL Editor, push to GitHub locally, and reply `next phase`.
 
 ---
 
 ## Phase Log
+
+### Phase 3 (Role Portals & Supabase SQL): Complete & Verified Locally
+- **Implemented:**
+  1. **Supabase PostgreSQL + PostGIS DDL (`db/supabase_schema.sql`):** Exact Postgres DDL generated via `alembic -c db/alembic.ini upgrade head --sql` covering PostGIS + `pgcrypto`, all core + Phase 2 auth tables, constraints, indexes, and `alembic_version` (`20261218_0003`).
+  2. **Scoped Server Portal APIs:** Added/hardened `GET /donations` (rich screening + Donor/Safety/Admin only), `GET /donor/impact`, `GET /demands` (`receiver`/`admin`), `GET /allocations` & `POST /allocations/{id}/accept|decline`, `GET /jobs` (driver-scoped), `GET /volunteer/profile`, `PATCH /volunteer/shift` (+ auto-provisioning Volunteer `TransportCapacity` on Admin approval), and locked `GET /funds`, `GET /dashboard`, and `GET /organisations` away from Safety Reviewer / non-authorised roles.
+  3. **Live Portal Wiring:** Upgraded `AdminConsolePage`, `DonorDashboardPage`, `ReceiverDashboardPage`, `VolunteerTransportPage`, and `SafetyReviewPage` to call real FastAPI endpoints with server scoping and clean local fallbacks.
+- **Verified Evidence:**
+  - `ruff check`: `0` errors; `mypy api`: `0` errors (`28` files).
+  - `pytest tests/api -v`: `33/33` passed (including 4 new Access Matrix & IDOR suites in `tests/api/test_phase3_portals.py`).
+  - `npm --prefix frontend run lint`, `typecheck`, `test` (`8/8`), `build`: all clean.
+  - `tests/e2e/verify_live_ui.py`: passed Volunteer live shift toggle, Donor live batch post, Safety Reviewer live approval + `403` on `/admin` & `/sponsor`, Admin master console, and all 15 routes on Desktop `1280px` & Mobile `360px` (`0` overflow, `0` failed/aborted local requests, `0` console errors).
 
 ### Phase 2 (Auth & RBAC Core): Complete & Verified Locally
 - **Implemented:**
