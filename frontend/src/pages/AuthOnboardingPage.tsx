@@ -1,18 +1,25 @@
 import { useState, type FormEvent } from "react";
-import { KeyRound, ShieldCheck, UserPlus } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { KeyRound, LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { SeoHead } from "../components/SeoHead";
 import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
+import { DEMO_ACCOUNTS, getDefaultHomeForRole } from "../lib/rbac";
 import type { StorageClass, UserRole } from "../types/annasetu";
 
 export function AuthOnboardingPage() {
   const {
     organisations,
+    isAuthenticated,
+    activeRole,
     currentUserEmail,
     setCurrentUserEmail,
     setActiveRole,
+    loginAsDemoRole,
+    logout,
     registerOrganisation,
   } = useAnnaSetu();
+  const navigate = useNavigate();
 
   const [emailInput, setEmailInput] = useState(currentUserEmail);
   const [issuedMockOtp, setIssuedMockOtp] = useState<string | null>(null);
@@ -94,7 +101,71 @@ export function AuthOnboardingPage() {
         indexable={false}
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="space-y-6">
+        <section className="rounded-2xl border border-emerald-900/15 bg-white p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 className="text-xl font-bold text-stone-950">
+                Demo Role-Based Access Login
+              </h1>
+              <p className="text-xs text-stone-600">
+                Select a role below to test strict role-scoped navigation &amp; dashboards locally.{" "}
+                <strong>Admin</strong> has full access to all screens and records.
+              </p>
+            </div>
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={logout}
+                className="min-h-[40px] rounded-xl border border-stone-300 bg-stone-50 px-3 text-xs font-bold text-stone-800 hover:bg-stone-100"
+              >
+                Sign Out ({activeRole})
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {DEMO_ACCOUNTS.map((acc) => {
+              const isActive = isAuthenticated && activeRole === acc.role;
+              return (
+                <button
+                  key={acc.role}
+                  type="button"
+                  onClick={() => {
+                    loginAsDemoRole(acc.role);
+                    navigate(getDefaultHomeForRole(acc.role));
+                  }}
+                  className={`flex flex-col justify-between rounded-xl border p-4 text-left transition ${
+                    isActive
+                      ? "border-brand-800 bg-brand-50 ring-2 ring-brand-700/20"
+                      : "border-stone-200 bg-stone-50 hover:border-brand-700 hover:bg-white"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-sm font-bold text-stone-950">
+                        <LogIn className="h-4 w-4 text-brand-800" aria-hidden="true" />
+                        {acc.label}
+                      </span>
+                      {isActive && (
+                        <span className="rounded-full bg-brand-800 px-2 py-0.5 text-[10px] font-bold text-white">
+                          ACTIVE
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] font-mono text-stone-500">{acc.email}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-stone-700">{acc.summary}</p>
+                  </div>
+                  <span className="mt-3 text-xs font-bold text-brand-800">
+                    Sign in as {acc.role} →
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-brand-800" aria-hidden="true" />
@@ -285,6 +356,7 @@ export function AuthOnboardingPage() {
             </p>
           )}
         </section>
+        </div>
       </div>
 
       <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">

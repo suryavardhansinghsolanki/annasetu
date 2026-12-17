@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   BarChart3,
@@ -7,6 +7,8 @@ import {
   Coins,
   Database,
   Languages,
+  LogIn,
+  LogOut,
   Menu,
   MessageCircle,
   PackagePlus,
@@ -21,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
-import type { UserRole } from "../types/annasetu";
+import { canAccessPath } from "../lib/rbac";
 
 const NAV_ITEMS = [
   { to: "/", labelEn: "Home", labelHi: "होम", icon: ShieldCheck },
@@ -39,26 +41,23 @@ const NAV_ITEMS = [
   { to: "/admin", labelEn: "Admin", labelHi: "एडमिन", icon: UserCheck },
 ] as const;
 
-const ROLES: Array<{ id: UserRole; label: string }> = [
-  { id: "donor", label: "Donor" },
-  { id: "receiver", label: "Receiver / NGO" },
-  { id: "volunteer", label: "Volunteer / Driver" },
-  { id: "safety_reviewer", label: "Safety Reviewer" },
-  { id: "admin", label: "Admin" },
-  { id: "sponsor", label: "Sponsor (View)" },
-];
-
 export function Layout({ children }: { children: ReactNode }) {
   const {
     locale,
     toggleLocale,
     lowDataMode,
     toggleLowDataMode,
+    isAuthenticated,
     activeRole,
-    setActiveRole,
+    logout,
     backendConnected,
   } = useAnnaSetu();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const navigate = useNavigate();
+
+  const visibleNavItems = NAV_ITEMS.filter((item) =>
+    canAccessPath(isAuthenticated, activeRole, item.to)
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900">
@@ -82,28 +81,40 @@ export function Layout({ children }: { children: ReactNode }) {
                   {locale === "hi" ? "अन्नसेतु (AnnaSetu)" : "AnnaSetu"}
                 </span>
                 <span className="hidden text-[11px] text-stone-500 sm:block">
-                  {backendConnected ? "Local API Connected" : "Local Sandbox Mode (API Offline)"}
+                  {backendConnected ? "Local API Connected" : "Local Sandbox Mode"}
+                  {isAuthenticated ? ` · Signed in: ${activeRole}` : " · Guest"}
                 </span>
               </div>
             </NavLink>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <label className="sr-only" htmlFor="role-switcher">
-              Active Demo Role
-            </label>
-            <select
-              id="role-switcher"
-              value={activeRole}
-              onChange={(e) => setActiveRole(e.target.value as UserRole)}
-              className="hidden min-h-[44px] rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-800 sm:block"
-            >
-              {ROLES.map((r) => (
-                <option key={r.id} value={r.id}>
-                  Role: {r.label}
-                </option>
-              ))}
-            </select>
+            {isAuthenticated ? (
+              <div className="flex items-center gap-1.5">
+                <span className="hidden rounded-xl border border-brand-700/30 bg-brand-50 px-2.5 py-2 text-xs font-bold text-brand-900 sm:inline-flex">
+                  Role: {activeRole}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    navigate("/auth");
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-800 hover:bg-stone-100"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Switch / Logout</span>
+                </button>
+              </div>
+            ) : (
+              <NavLink
+                to="/auth"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-brand-800 px-3 text-xs font-bold text-white hover:bg-brand-900"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Role Login</span>
+              </NavLink>
+            )}
 
             <button
               type="button"
@@ -131,13 +142,13 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        {/* Desktop horizontal nav */}
+        {/* Role-Scoped Desktop Nav */}
         <nav
           aria-label="Main navigation"
           className="hidden border-t border-stone-100 bg-stone-50/70 lg:block"
         >
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-1 px-4 py-1.5">
-            {NAV_ITEMS.map(({ to, labelEn, labelHi, icon: Icon }) => (
+            {visibleNavItems.map(({ to, labelEn, labelHi, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -157,27 +168,24 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </nav>
 
-        {/* Mobile Drawer */}
+        {/* Role-Scoped Mobile Drawer */}
         {mobileMenuOpen && (
           <nav
             aria-label="Mobile navigation"
             className="border-t border-stone-200 bg-white px-3 py-3 lg:hidden"
           >
-            <div className="mb-3">
-              <select
-                value={activeRole}
-                onChange={(e) => setActiveRole(e.target.value as UserRole)}
-                className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm font-semibold"
+            <div className="mb-2.5 flex items-center justify-between rounded-xl bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-800">
+              <span>{isAuthenticated ? `Signed in: ${activeRole}` : "Not signed in (Guest)"}</span>
+              <NavLink
+                to="/auth"
+                onClick={() => setMobileMenuOpen(false)}
+                className="font-bold text-brand-800 underline"
               >
-                {ROLES.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    Active Role: {r.label}
-                  </option>
-                ))}
-              </select>
+                {isAuthenticated ? "Switch Role" : "Sign In"}
+              </NavLink>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {NAV_ITEMS.map(({ to, labelEn, labelHi, icon: Icon }) => (
+              {visibleNavItems.map(({ to, labelEn, labelHi, icon: Icon }) => (
                 <NavLink
                   key={to}
                   to={to}
@@ -223,7 +231,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </p>
           <div className="flex flex-wrap gap-3 font-medium">
             <NavLink to="/auth" className="hover:text-brand-800 underline">
-              OTP Login / Onboard
+              Role Login / Onboard
             </NavLink>
             <NavLink to="/impact" className="hover:text-brand-800 underline">
               Public Impact

@@ -7,6 +7,8 @@ import type { DietaryType, StorageClass } from "../types/annasetu";
 
 export function ReceiverDashboardPage() {
   const {
+    activeRole,
+    activeOrgId,
     demands,
     allocations,
     createReceiverDemand,
@@ -15,6 +17,11 @@ export function ReceiverDashboardPage() {
     declineAllocation,
     acknowledgeRecall,
   } = useAnnaSetu();
+
+  const scopedAllocations =
+    activeRole === "admin" || !activeOrgId
+      ? allocations
+      : allocations.filter((a) => a.receiverOrgId === activeOrgId);
 
   const [receiverName, setReceiverName] = useState("");
   const [requiredPortions, setRequiredPortions] = useState(80);
@@ -173,13 +180,13 @@ export function ReceiverDashboardPage() {
             <h2 className="text-lg font-bold text-stone-950">
               Incoming Allocations &amp; Recall Acknowledgements
             </h2>
-            {allocations.length === 0 ? (
+            {scopedAllocations.length === 0 ? (
               <p className="rounded-xl bg-stone-50 p-4 text-xs text-stone-600">
-                No allocations assigned yet. Run Smart Matching to split an eligible batch.
+                No allocations assigned for your receiver organisation yet.
               </p>
             ) : (
               <div className="space-y-3">
-                {allocations.map((a) => (
+                {scopedAllocations.map((a) => (
                   <div key={a.id} className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <strong className="text-stone-900">{a.receiverName}</strong>

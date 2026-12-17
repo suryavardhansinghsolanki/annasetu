@@ -1,26 +1,38 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   CalendarHeart,
   Coins,
+  LogIn,
   MessageCircle,
   PackagePlus,
   QrCode,
   Route,
   ShieldAlert,
   Truck,
+  UserCheck,
   Utensils,
 } from "lucide-react";
 import { SeoHead } from "../components/SeoHead";
 import { SystemHealthCard } from "../components/SystemHealthCard";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 import { TRANSLATIONS } from "../i18n/translations";
+import { DEMO_ACCOUNTS, canAccessPath, getDefaultHomeForRole } from "../lib/rbac";
 
 export function LandingPage() {
-  const { locale, backendHealth, healthLoading, refreshBackendHealth, resetDemoSeed } =
-    useAnnaSetu();
+  const {
+    locale,
+    isAuthenticated,
+    activeRole,
+    loginAsDemoRole,
+    backendHealth,
+    healthLoading,
+    refreshBackendHealth,
+    resetDemoSeed,
+  } = useAnnaSetu();
   const [resetToast, setResetToast] = useState(false);
+  const navigate = useNavigate();
   const t = TRANSLATIONS[locale];
 
   const healthCardState = healthLoading
@@ -88,7 +100,17 @@ export function LandingPage() {
       desc: "CSR pledges, crowdfunding, route sponsorship & double-settlement protection.",
       icon: Coins,
     },
+    {
+      to: "/admin",
+      title: locale === "hi" ? "10. एडमिन मास्टर कंसोल" : "10. Admin Master Console",
+      desc: "Full visibility across all donors, NGOs, drivers, funds, rules & audit logs.",
+      icon: UserCheck,
+    },
   ];
+
+  const permittedFlows = quickFlows.filter((item) =>
+    canAccessPath(isAuthenticated, activeRole, item.to)
+  );
 
   return (
     <>
@@ -112,18 +134,28 @@ export function LandingPage() {
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
+            {isAuthenticated ? (
+              <Link
+                to={getDefaultHomeForRole(activeRole)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand-900 shadow-sm transition hover:bg-emerald-50"
+              >
+                <span>Open My {activeRole.toUpperCase()} Dashboard</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            ) : (
+              <Link
+                to="/auth"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand-900 shadow-sm transition hover:bg-emerald-50"
+              >
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <span>Demo Role Login</span>
+              </Link>
+            )}
             <Link
-              to="/donor"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand-900 shadow-sm transition hover:bg-emerald-50"
-            >
-              <span>{locale === "hi" ? "भोजन दान करें" : "Post Surplus Food"}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/matching"
+              to="/impact"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-950/40 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-950/60"
             >
-              <span>Run 500-Portion Judge Flow</span>
+              <span>Public Impact Ledger</span>
             </Link>
             <button
               type="button"
@@ -139,43 +171,84 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="guided-workflows-heading" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="guided-workflows-heading" className="text-xl font-bold text-stone-950">
-              {locale === "hi" ? "चरणबद्ध कार्यप्रवाह (End-to-End Flows)" : "Interactive Role Workflows (Sequencewise)"}
-            </h2>
-            <Link
-              to="/auth"
-              className="text-xs font-semibold text-brand-800 underline hover:text-brand-900"
-            >
-              OTP Login &amp; Real Org Onboarding →
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-            {quickFlows.map(({ to, title, desc, icon: Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-brand-600 hover:shadow-md"
-              >
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-800 group-hover:bg-brand-800 group-hover:text-white transition">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <h3 className="text-sm font-bold text-stone-900">{title}</h3>
-                  </div>
-                  <p className="mt-2.5 text-xs leading-relaxed text-stone-600">{desc}</p>
-                </div>
-                <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand-800">
-                  <span>Open screen</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
+        {!isAuthenticated ? (
+          <section aria-labelledby="demo-login-heading" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="demo-login-heading" className="text-xl font-bold text-stone-950">
+                {locale === "hi"
+                  ? "भूमिका-आधारित डेमो लॉगिन (Role-Based Access)"
+                  : "Sign In by Role (Strict Role-Based Access)"}
+              </h2>
+              <Link to="/auth" className="text-xs font-semibold text-brand-800 underline">
+                Full Login &amp; Onboarding →
               </Link>
-            ))}
-          </div>
-        </section>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.role}
+                  type="button"
+                  onClick={() => {
+                    loginAsDemoRole(acc.role);
+                    navigate(getDefaultHomeForRole(acc.role));
+                  }}
+                  className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 text-left shadow-sm transition hover:border-brand-700 hover:shadow-md"
+                >
+                  <div>
+                    <div className="flex items-center gap-2 text-sm font-bold text-stone-950">
+                      <LogIn className="h-4 w-4 text-brand-800" aria-hidden="true" />
+                      <span>{locale === "hi" ? acc.labelHi : acc.label}</span>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-stone-600">{acc.summary}</p>
+                  </div>
+                  <span className="mt-3 text-xs font-bold text-brand-800">
+                    Sign in &amp; open dashboard →
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <section aria-labelledby="guided-workflows-heading" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="guided-workflows-heading" className="text-xl font-bold text-stone-950">
+                {locale === "hi"
+                  ? `आपकी भूमिका के कार्य (${activeRole})`
+                  : `Authorised Workflows for Role: ${activeRole.toUpperCase()}`}
+              </h2>
+              <Link
+                to="/auth"
+                className="text-xs font-semibold text-brand-800 underline hover:text-brand-900"
+              >
+                Switch Role / Onboard Org →
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {permittedFlows.map(({ to, title, desc, icon: Icon }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-brand-600 hover:shadow-md"
+                >
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-800 group-hover:bg-brand-800 group-hover:text-white transition">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <h3 className="text-sm font-bold text-stone-900">{title}</h3>
+                    </div>
+                    <p className="mt-2.5 text-xs leading-relaxed text-stone-600">{desc}</p>
+                  </div>
+                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand-800">
+                    <span>Open screen</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         <SystemHealthCard
           state={healthCardState}

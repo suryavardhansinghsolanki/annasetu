@@ -118,14 +118,19 @@ def main() -> int:
             page.get_by_text("सक्रिय (Operational)").wait_for(timeout=5000)
             page.get_by_role("button", name="Switch language to English").click()
 
+            # 1b. Verify guest nav hides Admin/Donor, then sign in via Demo Role Login as Admin
+            assert page.locator("header nav").get_by_role("link", name="Admin").count() == 0
+            page.get_by_role("button", name="Admin / Zone Coordinator").click()
+            page.get_by_text("Admin Master Console (Full Platform Access)").wait_for(timeout=5000)
+
             # Verify robots.txt & sitemap.xml
             robots_resp = httpx.get("http://127.0.0.1:4173/robots.txt")
             assert robots_resp.status_code == 200 and "Disallow: /admin" in robots_resp.text
             sitemap_resp = httpx.get("http://127.0.0.1:4173/sitemap.xml")
             assert sitemap_resp.status_code == 200 and "<urlset" in sitemap_resp.text
 
-            # 2. Smart Matching 500-portion split
-            page.goto("http://127.0.0.1:4173/matching", wait_until="networkidle")
+            # 2. Smart Matching 500-portion split (as Admin)
+            page.locator("header nav").get_by_role("link", name="Match").click()
             page.get_by_role("button", name="Run Smart Match & Reserve").click()
             page.get_by_text("Allocated 500 portions across 3 verified receivers").wait_for(timeout=5000)
             page.get_by_text("UNSUITABLE_STORAGE").wait_for(timeout=5000)
@@ -169,7 +174,21 @@ def main() -> int:
             page.get_by_role("button", name="Confirm & Create Donation Batch").click()
             page.get_by_text("Ready for Safety Reviewer approval").wait_for(timeout=5000)
 
-            # 5. Check ALL 15 routes on Desktop (1280px) AND Mobile (360px) for zero horizontal overflow
+            # 6. Test RBAC isolation: switch to Receiver / NGO -> verify scoped nav & 403 on /admin
+            page.get_by_role("button", name="Switch / Logout").click()
+            page.get_by_role("button", name="Receiver / NGO / Shelter").click()
+            page.get_by_text("Post Receiver / Shelter Demand").wait_for(timeout=5000)
+            assert page.locator("header nav").get_by_role("link", name="Admin").count() == 0
+            assert page.locator("header nav").get_by_role("link", name="Donor").count() == 0
+            page.goto("http://127.0.0.1:4173/admin", wait_until="networkidle")
+            page.get_by_text("403 — Access Restricted for Role: receiver").wait_for(timeout=5000)
+
+            # Switch back to Admin for full 15-route Desktop & 360px Mobile overflow checks
+            page.get_by_role("button", name="Switch / Logout").click()
+            page.get_by_role("button", name="Admin / Zone Coordinator").click()
+            page.get_by_text("Admin Master Console (Full Platform Access)").wait_for(timeout=5000)
+
+            # 7. Check ALL 15 routes on Desktop (1280px) AND Mobile (360px) for zero horizontal overflow
             for route in ALL_ROUTES:
                 page.goto(f"http://127.0.0.1:4173{route}", wait_until="networkidle")
                 overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
@@ -178,6 +197,9 @@ def main() -> int:
             mobile_ctx = browser.new_context(viewport={"width": 360, "height": 800}, has_touch=True)
             m_page = mobile_ctx.new_page()
             attach_listeners(m_page)
+            m_page.goto("http://127.0.0.1:4173/auth", wait_until="networkidle")
+            m_page.get_by_role("button", name="Admin / Zone Coordinator").click()
+            m_page.get_by_text("Admin Master Console (Full Platform Access)").wait_for(timeout=5000)
             for route in ALL_ROUTES:
                 m_page.goto(f"http://127.0.0.1:4173{route}", wait_until="networkidle")
                 overflow = m_page.evaluate("document.documentElement.scrollWidth > window.innerWidth")

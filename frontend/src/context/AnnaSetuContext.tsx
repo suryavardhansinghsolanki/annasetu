@@ -27,6 +27,7 @@ import type {
   UserRole,
   WeddingEventPlan,
 } from "../types/annasetu";
+import { DEMO_ACCOUNTS } from "../lib/rbac";
 import type { Locale } from "../i18n/translations";
 
 export interface CreateBatchInput {
@@ -56,8 +57,12 @@ interface AnnaSetuContextValue {
   toggleLocale: () => void;
   lowDataMode: boolean;
   toggleLowDataMode: () => void;
+  isAuthenticated: boolean;
   activeRole: UserRole;
+  activeOrgId: string | null;
   setActiveRole: (role: UserRole) => void;
+  loginAsDemoRole: (role: UserRole) => void;
+  logout: () => void;
   currentUserEmail: string;
   setCurrentUserEmail: (email: string) => void;
   backendHealth: HealthResponse | null;
@@ -130,7 +135,9 @@ const STORAGE_KEY = "annasetu_local_state_v1";
 interface PersistedState {
   locale?: Locale;
   lowDataMode?: boolean;
+  isAuthenticated?: boolean;
   activeRole?: UserRole;
+  activeOrgId?: string | null;
   currentUserEmail?: string;
   organisations?: Organisation[];
   demands?: ReceiverDemand[];
@@ -163,9 +170,11 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
     saved?.locale ?? (import.meta.env.VITE_DEFAULT_LOCALE === "hi" ? "hi" : "en")
   );
   const [lowDataMode, setLowDataMode] = useState(saved?.lowDataMode ?? false);
+  const [isAuthenticated, setIsAuthenticated] = useState(saved?.isAuthenticated ?? false);
   const [activeRole, setActiveRole] = useState<UserRole>(saved?.activeRole ?? "donor");
+  const [activeOrgId, setActiveOrgId] = useState<string | null>(saved?.activeOrgId ?? null);
   const [currentUserEmail, setCurrentUserEmail] = useState(
-    saved?.currentUserEmail ?? "demo.operator@annasetu.invalid"
+    saved?.currentUserEmail ?? "guest@annasetu.invalid"
   );
   const [backendHealth, setBackendHealth] = useState<HealthResponse | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
@@ -292,7 +301,9 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
       const payload: PersistedState = {
         locale,
         lowDataMode,
+        isAuthenticated,
         activeRole,
+        activeOrgId,
         currentUserEmail,
         organisations,
         demands,
@@ -315,7 +326,9 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
   }, [
     locale,
     lowDataMode,
+    isAuthenticated,
     activeRole,
+    activeOrgId,
     currentUserEmail,
     organisations,
     demands,
@@ -331,6 +344,31 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
     safetyRules,
     matchingWeights,
   ]);
+
+  const loginAsDemoRole = useCallback(
+    (role: UserRole) => {
+      const account = DEMO_ACCOUNTS.find((a) => a.role === role) ?? DEMO_ACCOUNTS[0];
+      setIsAuthenticated(true);
+      setActiveRole(account.role);
+      setActiveOrgId(account.organisationId);
+      setCurrentUserEmail(account.email);
+      appendAudit({
+        actor: account.email,
+        role: account.role,
+        action: "DEMO_ROLE_LOGIN",
+        entityType: "session",
+        entityId: account.role,
+        detail: `Signed in with demo RBAC profile: ${account.label}`,
+      });
+    },
+    [appendAudit]
+  );
+
+  const logout = useCallback(() => {
+    setIsAuthenticated(false);
+    setActiveOrgId(null);
+    setCurrentUserEmail("guest@annasetu.invalid");
+  }, []);
 
   const resetDemoSeed = useCallback(() => {
     try {
@@ -1190,8 +1228,12 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
         toggleLocale: () => setLocale((l) => (l === "en" ? "hi" : "en")),
         lowDataMode,
         toggleLowDataMode: () => setLowDataMode((d) => !d),
+        isAuthenticated,
         activeRole,
+        activeOrgId,
         setActiveRole,
+        loginAsDemoRole,
+        logout,
         currentUserEmail,
         setCurrentUserEmail,
         backendHealth,

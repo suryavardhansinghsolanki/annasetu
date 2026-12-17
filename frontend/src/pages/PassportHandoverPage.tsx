@@ -9,6 +9,8 @@ import { useAnnaSetu } from "../context/AnnaSetuContext";
 export function PassportHandoverPage() {
   const { batchId } = useParams<{ batchId?: string }>();
   const {
+    activeRole,
+    activeOrgId,
     batches,
     allocations,
     jobs,
@@ -17,7 +19,29 @@ export function PassportHandoverPage() {
     verifyDeliveryQr,
   } = useAnnaSetu();
 
-  const [selectedBatchId, setSelectedBatchId] = useState(batchId || batches[0]?.id || "");
+  const scopedBatches = useMemo(() => {
+    if (activeRole === "admin" || activeRole === "safety_reviewer" || !activeOrgId) {
+      return batches;
+    }
+    if (activeRole === "donor") {
+      return batches.filter((b) => b.donorOrgId === activeOrgId);
+    }
+    if (activeRole === "receiver") {
+      const myBatchIds = new Set(
+        allocations.filter((a) => a.receiverOrgId === activeOrgId).map((a) => a.batchId)
+      );
+      return batches.filter((b) => myBatchIds.has(b.id));
+    }
+    if (activeRole === "volunteer") {
+      const myJobBatchIds = new Set(
+        jobs.filter((j) => j.driverId === activeOrgId).map((j) => j.batchId)
+      );
+      return batches.filter((b) => myJobBatchIds.has(b.id));
+    }
+    return [];
+  }, [activeRole, activeOrgId, batches, allocations, jobs]);
+
+  const [selectedBatchId, setSelectedBatchId] = useState(batchId || scopedBatches[0]?.id || "");
   const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
   const [qrInputs, setQrInputs] = useState<Record<string, string>>({});
   const [deliveredQtys, setDeliveredQtys] = useState<Record<string, number>>({});
@@ -25,7 +49,7 @@ export function PassportHandoverPage() {
   const [handoverFeedback, setHandoverFeedback] = useState<string | null>(null);
   const [qrDataUrls, setQrDataUrls] = useState<Record<string, string>>({});
 
-  const batch = batches.find((b) => b.id === selectedBatchId) ?? batches[0];
+  const batch = scopedBatches.find((b) => b.id === selectedBatchId) ?? scopedBatches[0];
   const batchJobs = useMemo(
     () => jobs.filter((j) => j.batchId === batch?.id && j.status !== "CANCELLED"),
     [jobs, batch?.id]
@@ -107,11 +131,15 @@ export function PassportHandoverPage() {
             onChange={(e) => setSelectedBatchId(e.target.value)}
             className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3 text-sm"
           >
-            {batches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.code} — {b.foodName} ({b.status})
-              </option>
-            ))}
+            {scopedBatches.length === 0 ? (
+              <option value="">No batches in your organisation scope yet</option>
+            ) : (
+              scopedBatches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.code} — {b.foodName} ({b.status})
+                </option>
+              ))
+            )}
           </select>
 
           {handoverFeedback && (

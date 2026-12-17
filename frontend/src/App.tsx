@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { RoleGuard } from "./components/RoleGuard";
 import { AnnaSetuProvider } from "./context/AnnaSetuContext";
 import { LandingPage } from "./pages/LandingPage";
 
@@ -66,25 +67,27 @@ export function App() {
               </div>
             }
           >
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/auth" element={<AuthOnboardingPage />} />
-              <Route path="/donor" element={<DonorDashboardPage />} />
-              <Route path="/safety" element={<SafetyReviewPage />} />
-              <Route path="/receiver" element={<ReceiverDashboardPage />} />
-              <Route path="/matching" element={<MatchingEnginePage />} />
-              <Route path="/volunteer" element={<VolunteerTransportPage />} />
-              <Route path="/routes" element={<RouteMapPage />} />
-              <Route path="/passport" element={<PassportHandoverPage />} />
-              <Route path="/passport/:batchId" element={<PassportHandoverPage />} />
-              <Route path="/events" element={<EventModePage />} />
-              <Route path="/whatsapp" element={<WhatsAppAssistantPage />} />
-              <Route path="/sponsor" element={<SponsorPortalPage />} />
-              <Route path="/impact" element={<PublicImpactPage />} />
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/admin" element={<AdminConsolePage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <RoleGuard>
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/auth" element={<AuthOnboardingPage />} />
+                <Route path="/donor" element={<DonorDashboardPage />} />
+                <Route path="/safety" element={<SafetyReviewPage />} />
+                <Route path="/receiver" element={<ReceiverDashboardPage />} />
+                <Route path="/matching" element={<MatchingEnginePage />} />
+                <Route path="/volunteer" element={<VolunteerTransportPage />} />
+                <Route path="/routes" element={<RouteMapPage />} />
+                <Route path="/passport" element={<PassportHandoverPage />} />
+                <Route path="/passport/:batchId" element={<PassportHandoverPage />} />
+                <Route path="/events" element={<EventModePage />} />
+                <Route path="/whatsapp" element={<WhatsAppAssistantPage />} />
+                <Route path="/sponsor" element={<SponsorPortalPage />} />
+                <Route path="/impact" element={<PublicImpactPage />} />
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/admin" element={<AdminConsolePage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </RoleGuard>
           </Suspense>
         </Layout>
       </AnnaSetuProvider>
