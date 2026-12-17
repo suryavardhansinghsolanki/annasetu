@@ -1,0 +1,41 @@
+this is all problem statement, 
+i choose the EN2-47 [Hyperlocal Surplus Food Rescue & Cold-Chain Redistribution Network 
+Domain:- Logistics & Social Tech 
+-->Real-time matching engine connecting weddings, hotels, and corporate cafeterias with 
+verified shelters and community fridges within safe food-spoilage windows.]
+
+---> Project Name :- AnnaSetu
+
+--> Problem kya hai?
+Shaadi, hotel, canteen aur corporate cafeteria mein roz bahut saara safe khana bach jata hai aur phenk diya jata hai
+Wahin shelters, anathalayas aur community fridges mein log bhookhe rehte hain
+Dikkat ye hai ki khana kuch ghanton mein kharab ho jata hai, aur donor ko pata nahi hota kise dena hai, kitni der mein, kaise pahunchana hai
+Koi verify nahi karta ki khana safe tha ya sahi jagah pahuncha
+
+---> We need to build -> Ek real-time matching engine jo surplus food ko spoilage window ke andar sahi shelter tak pahunchaye.
+
+--> 1) Spoilage-Window Timer: har food item ka safe time (jaise cooked rice 4 ghante, packaged 24 ghante) countdown ke saath dikhe. Timer khatam hone se pehle hi matching ho.
+2)Smart Matching: distance, shelter ki capacity, kitne log hain aur food type dekh kar best shelter suggest kare.
+3)Multi-pickup Route: ek volunteer ek hi route mein 3 donors se khana uthaye aur 2 shelters mein baante (route optimization).
+4)Wedding/Event Mode: shaadi ka host pehle se "surplus alert" schedule kare, to volunteers pehle se ready rahein.
+5)Impact Dashboard: meals saved, kg waste roka, CO2 bachaya. Ye sustainability theme se seedha judta hai.
+
+--> WhatsApp-Based Food Rescue Assistant
+
+A hotel manager sends:
+
+"We have 80 vegetarian meals available. Pickup within 45 minutes."
+
+The assistant extracts the information, creates a donation listing and initiates matching.
+
+This removes the need to learn a new application
+
+---> 	WhatsApp-Based Food Rescue Assistant
+
+A hotel manager sends:
+
+"We have 80 vegetarian meals available. Pickup within 45 minutes."
+
+The assistant extracts the information, creates a donation listing and initiates matching.
+
+This removes the need to learn a new application

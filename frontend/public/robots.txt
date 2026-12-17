@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /impact
+Allow: /about
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /auth
+Disallow: /donor
+Disallow: /receiver
+Disallow: /volunteer
+Disallow: /sponsor
+Disallow: /api/
+
+Sitemap: https://annasetu.vercel.app/sitemap.xml
