@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { BarChart3, CheckCircle2, Info, ShieldAlert } from "lucide-react";
+import { HandPlatter, Package, Truck, Utensils, Leaf } from "lucide-react";
+import { Card, Stat, Chart, Input, Toast } from "../components/ui";
 import { SeoHead } from "../components/SeoHead";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 
 export function PublicImpactPage() {
-  const { batches, allocations, jobs } = useAnnaSetu();
+  const { locale, batches, allocations, jobs } = useAnnaSetu();
   const [kgPerMeal, setKgPerMeal] = useState(0.35);
   const [co2ePerKg, setCo2ePerKg] = useState(2.5);
 
@@ -25,6 +26,13 @@ export function PublicImpactPage() {
   const kgPrevented = Number((confirmedDeliveredPortions * kgPerMeal).toFixed(1));
   const co2eAvoided = Number((kgPrevented * co2ePerKg).toFixed(1));
 
+  const t = (en: string, hi: string) => (locale === "hi" ? hi : en);
+  const stages: [string, number][] = [
+    [t("Offered", "उपलब्ध"), offeredPortions],
+    [t("Allocated", "आवंटित"), allocatedPortions],
+    [t("Picked up", "पिकअप"), pickedUpPortions],
+    [t("Delivered", "वितरित"), confirmedDeliveredPortions],
+  ];
   return (
     <>
       <SeoHead
@@ -33,106 +41,77 @@ export function PublicImpactPage() {
         path="/impact"
         indexable={true}
       />
-
-      <div className="space-y-6">
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <BarChart3 className="h-5 w-5 text-brand-800" aria-hidden="true" />
-              <h1 className="text-xl font-bold text-stone-950">
-                Public Aggregate Impact Dashboard
-              </h1>
-            </div>
-            <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700">
-              Beneficiary PII Redacted · Aggregate Only
-            </span>
-          </div>
-          <p className="mt-2 text-xs text-stone-600">
-            Meals saved counts <strong>only confirmed, receiver-acknowledged deliveries</strong>. Offered, allocated, picked up, and confirmed distributed are reported separately.
+      <div className="public-page">
+        <div className="page-head">
+          <div className="eyebrow">{t("Jaipur pilot · Aggregate data", "जयपुर पायलट · कुल आँकड़े")}</div>
+          <h1>{t("Our impact", "हमारा प्रभाव")}</h1>
+          <p>
+            {t(
+              "Only meals confirmed by a receiver count as rescued. Names and addresses are private.",
+              "प्राप्तकर्ता की पुष्टि के बाद ही भोजन को बचाया गया मानते हैं। नाम और पते निजी हैं।",
+            )}
           </p>
-
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-              <span className="text-xs font-medium text-stone-600">Offered Portions</span>
-              <p className="mt-1 text-2xl font-extrabold text-stone-900">{offeredPortions}</p>
-            </div>
-            <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-              <span className="text-xs font-medium text-stone-600">Allocated Portions</span>
-              <p className="mt-1 text-2xl font-extrabold text-sky-800">{allocatedPortions}</p>
-            </div>
-            <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-              <span className="text-xs font-medium text-stone-600">Picked Up Portions</span>
-              <p className="mt-1 text-2xl font-extrabold text-indigo-800">{pickedUpPortions}</p>
-            </div>
-            <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4">
-              <span className="flex items-center gap-1 text-xs font-bold text-emerald-900">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Meals Saved (Confirmed)
-              </span>
-              <p className="mt-1 text-2xl font-extrabold text-emerald-900">
-                {confirmedDeliveredPortions}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <span className="text-xs font-medium text-stone-600">Food Waste Prevented</span>
-              <p className="mt-1 text-xl font-bold text-stone-900">{kgPrevented} kg</p>
-            </div>
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
-              <span className="text-xs font-medium text-stone-600">CO₂e Avoided (Estimated)</span>
-              <p className="mt-1 text-xl font-bold text-stone-900">{co2eAvoided} kg CO₂e</p>
-            </div>
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-              <span className="flex items-center gap-1 text-xs font-semibold text-red-900">
-                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                Safety Blocks / Recalls
-              </span>
-              <p className="mt-1 text-xl font-bold text-red-900">
-                {rejectedCount} rejected · {recalledCount} recalled
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Info className="h-4 w-4 text-brand-800" aria-hidden="true" />
-            <h2 className="text-sm font-bold text-stone-900">
-              Configurable Conversion Assumptions (Transparent Methodology)
+        </div>
+        <div className="stats">
+          {stages.map(([label, n], i) => (
+            <Stat
+              key={label}
+              icon={[HandPlatter, Package, Truck, Utensils][i]}
+              label={label}
+              value={n}
+              tone={i === 2 ? "info" : i === 1 ? "warning" : "success"}
+            />
+          ))}
+        </div>
+        <div className="split">
+          <Card className="stack">
+            <Chart title={t("Meal portions by stage", "चरण के अनुसार थालियाँ")} entries={stages} />
+            <Toast tone="warning">
+              {rejectedCount} {t("rejected batches", "अस्वीकृत बैच")} · {recalledCount}{" "}
+              {t("recalls", "वापस बुलाए गए")}
+            </Toast>
+          </Card>
+          <Card className="stack">
+            <h2 className="actions">
+              <Leaf />
+              {t("Estimated savings", "अनुमानित बचत")}
             </h2>
-          </div>
-          <p className="mt-1 text-xs text-stone-600">
-            Kg and CO₂e are calculated exclusively from confirmed delivered meals using configurable pilot assumptions (to be calibrated with real Jaipur weighing &amp; published emission factors before external reporting).
-          </p>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="text-xs font-semibold text-stone-700">
-              Average kg per meal (default 0.35 kg)
-              <input
-                type="number"
-                step="0.05"
-                min="0.1"
-                max="2"
-                value={kgPerMeal}
-                onChange={(e) => setKgPerMeal(Number(e.target.value) || 0.35)}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-              />
-            </label>
-            <label className="text-xs font-semibold text-stone-700">
-              Emission factor kg CO₂e / kg food (default 2.5)
-              <input
-                type="number"
-                step="0.1"
-                min="0.5"
-                max="10"
-                value={co2ePerKg}
-                onChange={(e) => setCo2ePerKg(Number(e.target.value) || 2.5)}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-              />
-            </label>
-          </div>
-        </section>
+            <div className="impact-values">
+              <div>
+                <strong>{kgPrevented} kg</strong>
+                {t("Food waste prevented", "भोजन बचाया")}
+              </div>
+              <div>
+                <strong>{co2eAvoided} kg</strong>
+                {t("CO₂e avoided", "CO₂e की बचत")}
+              </div>
+            </div>
+            <p className="muted">
+              {t(
+                "Estimates use confirmed deliveries and pilot assumptions. Validate the factors before external reporting.",
+                "अनुमान पुष्ट डिलीवरी और पायलट मान्यताओं पर आधारित हैं। बाहरी रिपोर्ट से पहले जाँचें।",
+              )}
+            </p>
+            <Input
+              label={t("Average weight per meal (kg)", "प्रति थाली औसत वज़न (किलो)")}
+              type="number"
+              step={0.05}
+              min={0.1}
+              max={2}
+              value={kgPerMeal}
+              onChange={(e) => setKgPerMeal(Number(e.target.value) || 0.35)}
+            />
+            <Input
+              label={t("Emissions per kg of food (kg CO₂e)", "प्रति किलो भोजन का उत्सर्जन (किलो CO₂e)")}
+              type="number"
+              step={0.1}
+              min={0.5}
+              max={10}
+              value={co2ePerKg}
+              onChange={(e) => setCo2ePerKg(Number(e.target.value) || 2.5)}
+            />
+          </Card>
+        </div>
       </div>
     </>
   );

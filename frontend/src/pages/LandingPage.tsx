@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   ArrowRight,
   CalendarHeart,
   Coins,
-  LogIn,
+  Sprout,
+  HandPlatter,
+  ShieldCheck,
+  Bike,
   MessageCircle,
   PackagePlus,
   QrCode,
@@ -14,11 +17,14 @@ import {
   UserCheck,
   Utensils,
 } from "lucide-react";
+import { BridgeScene, DemoAccounts } from "../components/Brand";
+import { Toast, Confirm, Card } from "../components/ui";
+import "./public.css";
 import { SeoHead } from "../components/SeoHead";
 import { SystemHealthCard } from "../components/SystemHealthCard";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 import { TRANSLATIONS } from "../i18n/translations";
-import { DEMO_ACCOUNTS, canAccessPath, getDefaultHomeForRole } from "../lib/rbac";
+import { canAccessPath, getDefaultHomeForRole } from "../lib/rbac";
 
 export function LandingPage() {
   const {
@@ -26,14 +32,14 @@ export function LandingPage() {
     isAuthenticated,
     activeRole,
     demoEnabled,
-    loginAsDemoRole,
     backendHealth,
     healthLoading,
     refreshBackendHealth,
     resetDemoSeed,
   } = useAnnaSetu();
   const [resetToast, setResetToast] = useState(false);
-  const navigate = useNavigate();
+  const hi = locale === "hi";
+  const tr = (en: string, hindi: string) => (hi ? hindi : en);
   const t = TRANSLATIONS[locale];
 
   const healthCardState = healthLoading
@@ -42,11 +48,19 @@ export function LandingPage() {
       ? { kind: "loaded" as const, data: backendHealth }
       : {
           kind: "error" as const,
-          message:
-            "Local FastAPI server not detected on VITE_API_BASE_URL yet. Interactive local sandbox workflows are active.",
+          message: tr(
+            "The service is unavailable. You can still explore the local demo.",
+            "सेवा उपलब्ध नहीं है। स्थानीय डेमो अभी भी देख सकते हैं।",
+          ),
         };
 
   const quickFlows = [
+    {
+      to: "/receiver",
+      title: tr("Meal requests", "भोजन अनुरोध"),
+      desc: "Share storage limits, accept allocations and confirm delivery.",
+      icon: HandPlatter,
+    },
     {
       to: "/donor",
       title: locale === "hi" ? "1. दानदाता (60 सेकंड पोस्ट)" : "1. Donor (<60s Surplus Post)",
@@ -110,7 +124,7 @@ export function LandingPage() {
   ];
 
   const permittedFlows = quickFlows.filter((item) =>
-    canAccessPath(isAuthenticated, activeRole, item.to)
+    canAccessPath(isAuthenticated, activeRole, item.to),
   );
 
   return (
@@ -121,145 +135,136 @@ export function LandingPage() {
         path="/"
         indexable={true}
       />
-
-      <div className="space-y-8">
-        <section className="rounded-3xl border border-emerald-900/15 bg-gradient-to-br from-brand-900 via-brand-800 to-emerald-800 p-6 text-white shadow-md sm:p-8">
-          <span className="inline-flex items-center rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-semibold text-emerald-100">
-            EN2-47 · Jaipur Pilot Architecture · Mobile-First PWA
-          </span>
-          <h1 className="mt-4 text-2xl font-extrabold tracking-tight sm:text-4xl">
-            {t.heroTitle}
-          </h1>
-          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-emerald-100 sm:text-base">
-            {t.heroSubtitle}
-          </p>
-
-          <div className="mt-6 flex flex-wrap gap-3">
-            {isAuthenticated ? (
+      <div className="public-page">
+        <section className="welcome">
+          <div className="welcome-intro">
+            <div className="eyebrow">
+              <Sprout size={18} />
+              {tr("Jaipur food rescue network", "जयपुर भोजन बचाव नेटवर्क")}
+            </div>
+            <h1>
+              {tr("Bridge surplus plates", "अतिरिक्त भोजन से")}{" "}
+              <em>{tr("to people in need.", "भरें किसी की थाली।")}</em>
+            </h1>
+            <p>
+              {tr(
+                "AnnaSetu connects kitchens with nearby shelters and volunteers so good food reaches people before it spoils.",
+                "अन्नसेतु रसोइयों को आसपास के आश्रयों और स्वयंसेवकों से जोड़ता है ताकि भोजन समय पर लोगों तक पहुँचे।",
+              )}
+            </p>
+            <div className="actions">
               <Link
-                to={getDefaultHomeForRole(activeRole)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand-900 shadow-sm transition hover:bg-emerald-50"
+                className="btn primary"
+                to={isAuthenticated ? getDefaultHomeForRole(activeRole) : "/auth"}
               >
-                <span>Open My {activeRole.toUpperCase()} Dashboard</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                {isAuthenticated ? tr("Open dashboard", "डैशबोर्ड खोलें") : tr("Get started", "शुरू करें")}{" "}
+                <ArrowRight />
               </Link>
-            ) : (
-              <Link
-                to="/auth"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand-900 shadow-sm transition hover:bg-emerald-50"
-              >
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                <span>Demo Role Login</span>
+              <Link to="/impact" className="btn secondary">
+                {tr("Explore impact", "प्रभाव देखें")}
               </Link>
-            )}
-            <Link
-              to="/impact"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-950/40 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-950/60"
-            >
-              <span>Public Impact Ledger</span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                resetDemoSeed();
-                setResetToast(true);
-                window.setTimeout(() => setResetToast(false), 3000);
-              }}
-              className="inline-flex min-h-[44px] items-center rounded-xl border border-white/25 px-4 py-2.5 text-sm font-medium text-emerald-100 hover:bg-white/10"
-            >
-              {resetToast ? "Jaipur Demo Seed Reset!" : "Reset Synthetic Jaipur Seed"}
-            </button>
+            </div>
+          </div>
+          <div className="skyline">
+            <BridgeScene />
           </div>
         </section>
-
-        {!isAuthenticated ? (
-          <section aria-labelledby="demo-login-heading" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="demo-login-heading" className="text-xl font-bold text-stone-950">
-                {locale === "hi"
-                  ? "भूमिका-आधारित लॉगिन (Role-Based Access)"
-                  : "Sign In by Role (Server-Enforced RBAC)"}
-              </h2>
-              <Link to="/auth" className="rounded-xl bg-brand-800 px-4 py-2 text-xs font-bold text-white hover:bg-brand-900">
-                Sign In / Sign Up →
-              </Link>
-            </div>
-            {demoEnabled && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.role}
-                  type="button"
-                  onClick={() => {
-                    void (async () => {
-                      const u = await loginAsDemoRole(acc.role);
-                      if (u) navigate(getDefaultHomeForRole(u.role));
-                    })();
-                  }}
-                  className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 text-left shadow-sm transition hover:border-brand-700 hover:shadow-md"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 text-sm font-bold text-stone-950">
-                      <LogIn className="h-4 w-4 text-brand-800" aria-hidden="true" />
-                      <span>{locale === "hi" ? acc.labelHi : acc.label}</span>
-                    </div>
-                    <p className="mt-2 text-xs leading-relaxed text-stone-600">{acc.summary}</p>
+        <section className="how">
+          <div className="row">
+            <h2 className="display">{tr("From kitchen to community", "रसोई से समुदाय तक")}</h2>
+            <Link to="/about" className="text-link actions">
+              {tr("Safety & privacy", "सुरक्षा और गोपनीयता")}
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+          <div className="how-grid">
+            {(
+              [
+                [
+                  HandPlatter,
+                  tr("Share surplus food", "अतिरिक्त भोजन दें"),
+                  tr(
+                    "Kitchens list portions, preparation time and storage details.",
+                    "रसोई मात्रा, पकाने का समय और भंडारण का विवरण देती है।",
+                  ),
+                ],
+                [
+                  ShieldCheck,
+                  tr("Review and match", "समीक्षा और मिलान"),
+                  tr(
+                    "Reviewers check each batch before it is matched to a suitable shelter.",
+                    "समीक्षक हर बैच को उचित आश्रय से जोड़ने से पहले जाँचते हैं।",
+                  ),
+                ],
+                [
+                  Bike,
+                  tr("Deliver with care", "ध्यान से पहुँचाएँ"),
+                  tr(
+                    "Volunteers collect meals and verify delivery with the receiver.",
+                    "स्वयंसेवक भोजन लेकर प्राप्तकर्ता के साथ डिलीवरी की पुष्टि करते हैं।",
+                  ),
+                ],
+              ] as const
+            ).map(([Icon, title, detail], i) => (
+              <Card key={title}>
+                <div className="row">
+                  <div className={"stamp " + ["success", "warning", "info"][i]}>
+                    <Icon />
                   </div>
-                  <span className="mt-3 text-xs font-bold text-brand-800">
-                    Sign in &amp; open dashboard →
-                  </span>
-                </button>
-              ))}
-            </div>
-            )}
-          </section>
-        ) : (
-          <section aria-labelledby="guided-workflows-heading" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="guided-workflows-heading" className="text-xl font-bold text-stone-950">
-                {locale === "hi"
-                  ? `आपकी भूमिका के कार्य (${activeRole})`
-                  : `Authorised Workflows for Role: ${activeRole.toUpperCase()}`}
-              </h2>
-              <Link
-                to="/auth"
-                className="text-xs font-semibold text-brand-800 underline hover:text-brand-900"
-              >
-                Switch Role / Onboard Org →
+                  <span aria-hidden>0{i + 1}</span>
+                </div>
+                <h3>{title}</h3>
+                <p>{detail}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+        {isAuthenticated && (
+          <section className="stack">
+            <div className="row">
+              <h2>{tr("Your workspace", "आपका कार्यस्थल")}</h2>
+              <Link to="/auth" className="text-link">
+                {tr("Account details", "खाते का विवरण")}
               </Link>
             </div>
-
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="how-grid">
               {permittedFlows.map(({ to, title, desc, icon: Icon }) => (
-                <Link
-                  key={to}
-                  to={to}
-                  className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-brand-600 hover:shadow-md"
-                >
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-800 group-hover:bg-brand-800 group-hover:text-white transition">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <h3 className="text-sm font-bold text-stone-900">{title}</h3>
-                    </div>
-                    <p className="mt-2.5 text-xs leading-relaxed text-stone-600">{desc}</p>
+                <Link key={to} className="card" to={to}>
+                  <div className="actions">
+                    <Icon size={20} />
+                    <h3>{title.replace(/^\d+\. /, "")}</h3>
                   </div>
-                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand-800">
-                    <span>Open screen</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </span>
+                  <p>{desc}</p>
                 </Link>
               ))}
             </div>
           </section>
         )}
-
-        <SystemHealthCard
-          state={healthCardState}
-          t={t}
-          onRetry={() => void refreshBackendHealth()}
-        />
+        {demoEnabled && (
+          <div className="row">
+            {!isAuthenticated && <DemoAccounts />}
+            <Confirm
+              title={tr("Reset the Jaipur demo?", "डेमो रीसेट करें?")}
+              detail={tr(
+                "This replaces local demo activity with the original Jaipur records.",
+                "यह स्थानीय गतिविधि को मूल जयपुर रिकॉर्ड से बदल देगा।",
+              )}
+              onConfirm={() => {
+                resetDemoSeed();
+                setResetToast(true);
+              }}
+              variant="secondary"
+            >
+              {tr("Reset demo data", "डेमो रीसेट करें")}
+            </Confirm>
+          </div>
+        )}
+        {resetToast && (
+          <Toast onClose={() => setResetToast(false)}>
+            {tr("Jaipur demo restored.", "जयपुर डेमो रीसेट हुआ।")}
+          </Toast>
+        )}
+        <SystemHealthCard state={healthCardState} t={t} onRetry={() => void refreshBackendHealth()} />
       </div>
     </>
   );

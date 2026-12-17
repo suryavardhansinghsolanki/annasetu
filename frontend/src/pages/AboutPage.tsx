@@ -1,7 +1,12 @@
 import { FileCheck2, Lock, ShieldCheck } from "lucide-react";
+import { useAnnaSetu } from "../context/AnnaSetuContext";
+import { Card } from "../components/ui";
+import { Link } from "react-router-dom";
 import { SeoHead } from "../components/SeoHead";
 
 export function AboutPage() {
+  const { locale } = useAnnaSetu();
+  const t = (en: string, hi: string) => (locale === "hi" ? hi : en);
   return (
     <>
       <SeoHead
@@ -10,46 +15,59 @@ export function AboutPage() {
         path="/about"
         indexable={true}
       />
-
-      <div className="space-y-6">
-        <article className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-4">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-brand-800" aria-hidden="true" />
-            <h1 className="text-xl font-bold text-stone-950">
-              Safety, Privacy &amp; Governance Principles
-            </h1>
-          </div>
-
-          <p className="text-sm leading-relaxed text-stone-700">
-            AnnaSetu is a 100% software coordination and traceability layer. It does not build custom IoT hardware, does not claim continuous sensor telemetry, and never certifies food safety from photos or timers alone.
+      <div className="public-page">
+        <div className="page-head">
+          <div className="eyebrow">AnnaSetu · अन्नसेतु</div>
+          <h1>{t("Safety & privacy", "सुरक्षा और गोपनीयता")}</h1>
+          <p>
+            {t(
+              "AnnaSetu coordinates food rescue and records each handover. Photos and countdowns cannot certify food safety. Temperature readings are entered manually.",
+              "अन्नसेतु भोजन वितरण और हर हस्तांतरण का रिकॉर्ड रखता है। तस्वीरें और टाइमर सुरक्षा प्रमाणित नहीं करते। तापमान मैन्युअल रूप से दर्ज होता है।",
+            )}
           </p>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <section className="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-2">
-              <div className="flex items-center gap-2 font-bold text-sm text-stone-900">
-                <FileCheck2 className="h-4 w-4 text-brand-800" aria-hidden="true" />
-                <span>Food Safety Gate</span>
-              </div>
-              <ul className="list-disc pl-5 text-xs leading-relaxed text-stone-700 space-y-1">
-                <li>Food already served or plated to customers is strictly rejected.</li>
-                <li>Rule engine defaults (4h cooked staples, 2h high-risk, 12h bakery, 24h sealed) are pilot defaults requiring FSSAI 2019 review.</li>
-                <li>Every eligible batch still requires human Safety Reviewer approval (fail-closed) before dispatch.</li>
-              </ul>
-            </section>
-
-            <section className="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-2">
-              <div className="flex items-center gap-2 font-bold text-sm text-stone-900">
-                <Lock className="h-4 w-4 text-brand-800" aria-hidden="true" />
-                <span>Privacy &amp; OWASP Security</span>
-              </div>
-              <ul className="list-disc pl-5 text-xs leading-relaxed text-stone-700 space-y-1">
-                <li>Beneficiaries never pay; no 80G tax-exemption certificates are issued for in-kind food.</li>
-                <li>Private beneficiary addresses and photos are hidden from public views and search crawlers.</li>
-                <li>Pickup OTPs and delivery QR tokens are purpose-bound, expiring, single-use, and hashed at rest.</li>
-              </ul>
-            </section>
-          </div>
-        </article>
+        </div>
+        <div className="split principles">
+          <Card className="stack">
+            <h2 className="actions">
+              <ShieldCheck />
+              {t("Food safety", "खाद्य सुरक्षा")}
+            </h2>
+            <p>
+              {t(
+                "We reject food already served or plated for customers. A safety reviewer must approve each eligible batch before dispatch.",
+                "पहले परोसा गया भोजन अस्वीकार होता है। भेजने से पहले हर पात्र बैच के लिए समीक्षक की मंज़ूरी ज़रूरी है।",
+              )}
+            </p>
+            <p className="muted">
+              {t(
+                "The pilot uses default time windows of 4 hours for cooked staples, 2 for high-risk food, 12 for bakery items and 24 for sealed food. These settings require FSSAI 2019 review.",
+                "पायलट में पके भोजन के लिए 4 घंटे, उच्च जोखिम के लिए 2, बेकरी के लिए 12 और सीलबंद भोजन के लिए 24 घंटे रखे गए हैं। FSSAI 2019 की समीक्षा ज़रूरी है।",
+              )}
+            </p>
+          </Card>
+          <Card className="stack">
+            <h2 className="actions">
+              <Lock />
+              {t("Privacy at handover", "हस्तांतरण में गोपनीयता")}
+            </h2>
+            <p>
+              {t(
+                "Public reports omit private addresses and photos. Pickup codes and delivery QR tokens expire and can only be used once for their intended step.",
+                "सार्वजनिक रिपोर्ट में निजी पते और फ़ोटो नहीं हैं। पिकअप कोड और डिलीवरी क्यूआर सीमित समय के लिए एक बार काम करते हैं।",
+              )}
+            </p>
+            <p className="muted">
+              {t(
+                "Beneficiaries never pay. AnnaSetu does not issue 80G tax certificates for in-kind food donations.",
+                "लाभार्थी कभी भुगतान नहीं करते। भोजन दान के लिए 80G प्रमाणपत्र जारी नहीं होते।",
+              )}
+            </p>
+          </Card>
+        </div>
+        <Link to="/impact" className="text-link actions">
+          <FileCheck2 size={20} />
+          {t("Explore the public impact report", "सार्वजनिक प्रभाव रिपोर्ट देखें")}
+        </Link>
       </div>
     </>
   );
