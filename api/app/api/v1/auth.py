@@ -23,6 +23,7 @@ from app.core.auth import (
     hash_secret_token,
     issue_access_token,
     require_roles,
+    verify_csrf_double_submit,
     verify_password,
     verify_secret_token,
 )
@@ -540,6 +541,17 @@ async def password_login(
 
     if not user.is_active or not verify_password(body.password, user.password_hash):
         user.failed_login_attempts += 1
+        session.add(
+            AuditEvent(
+                actor_user_id=user.id,
+                actor_role=user.role,
+                action="PASSWORD_LOGIN_FAILED",
+                entity_type="user",
+                entity_id=str(user.id),
+                request_id=getattr(request.state, "request_id", "unknown"),
+                detail=f"Failed password attempt #{user.failed_login_attempts}.",
+            )
+        )
         if user.failed_login_attempts >= 5:
             user.locked_until = now + timedelta(minutes=15)
             session.add(
@@ -656,10 +668,12 @@ async def refresh_session(
     response: Response,
     session: Session = Depends(db_session),
 ) -> dict[str, object]:
+    enforce_rate_limit(request, "auth_refresh", limit_per_min=30)
     settings: Settings = request.app.state.settings
     raw_refresh = request.cookies.get("annasetu_refresh")
     if not raw_refresh:
         raise AppError(status_code=401, code="REFRESH_MISSING", message="No refresh session found.")
+    verify_csrf_double_submit(request)
 
     token_hash = hash_secret_token(raw_refresh, settings.TOKEN_PEPPER)
     row = session.execute(select(RefreshToken).where(RefreshToken.token_hash == token_hash)).scalar_one_or_none()
@@ -720,6 +734,8 @@ async def logout(
 ) -> dict[str, bool]:
     settings: Settings = request.app.state.settings
     raw_refresh = request.cookies.get("annasetu_refresh")
+    if raw_refresh or request.cookies.get("annasetu_access"):
+        verify_csrf_double_submit(request)
     if raw_refresh:
         token_hash = hash_secret_token(raw_refresh, settings.TOKEN_PEPPER)
         row = session.execute(select(RefreshToken).where(RefreshToken.token_hash == token_hash)).scalar_one_or_none()
@@ -850,6 +866,7 @@ async def demo_login(
     response: Response,
     session: Session = Depends(db_session),
 ) -> dict[str, object]:
+    enforce_rate_limit(request, "auth_demo_login", limit_per_min=30)
     settings: Settings = request.app.state.settings
     if settings.APP_ENV == "production":
         raise AppError(
@@ -896,6 +913,7 @@ async def bootstrap_first_admin(
     request: Request,
     session: Session = Depends(db_session),
 ) -> dict[str, object]:
+    enforce_rate_limit(request, "auth_admin_bootstrap", limit_per_min=5)
     settings: Settings = request.app.state.settings
     if not settings.ADMIN_BOOTSTRAP_SECRET:
         raise AppError(

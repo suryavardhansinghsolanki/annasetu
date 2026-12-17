@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -124,15 +125,28 @@ async def whatsapp_webhook(
 ) -> dict[str, object]:
     enforce_rate_limit(request, "whatsapp_webhook", limit_per_min=30)
     settings: Settings = request.app.state.settings
+    if settings.APP_ENV == "production" and not settings.META_APP_SECRET:
+        raise AppError(
+            status_code=403,
+            code="WEBHOOK_SECRET_UNCONFIGURED",
+            message="Meta webhook secret must be configured in production.",
+        )
     raw_bytes = await request.body()
+    if len(raw_bytes) > 65_536:
+        raise AppError(status_code=413, code="PAYLOAD_TOO_LARGE", message="Webhook payload exceeds 64 KiB.")
     if not verify_meta_webhook_signature(raw_bytes, x_hub_signature_256, settings.META_APP_SECRET):
         raise AppError(
             status_code=403, code="INVALID_WEBHOOK_SIGNATURE", message="Webhook HMAC verification failed."
         )
 
-    payload = await request.json()
+    try:
+        payload = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise AppError(status_code=400, code="INVALID_JSON", message="Malformed JSON webhook payload.") from exc
+    if not isinstance(payload, dict):
+        raise AppError(status_code=400, code="INVALID_JSON", message="Webhook payload must be a JSON object.")
     sender_phone = str(payload.get("sender_phone", "unknown-sender"))[:40]
-    message_text = str(payload.get("text", "")).strip()
+    message_text = str(payload.get("text", "")).strip()[:2000]
     if not message_text:
         raise AppError(status_code=400, code="EMPTY_MESSAGE", message="Message text is required.")
 

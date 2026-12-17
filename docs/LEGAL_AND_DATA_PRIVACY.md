@@ -21,8 +21,8 @@
 ---
 
 ## OWASP ASVS Security Baseline (Enforced Across All Phases)
-- **V2 Authentication:** Time-limited single-use OTPs, Argon2/bcrypt password hashing, SHA-256 + server-peppered token storage, brute-force rate limiting.
-- **V3 Session Management:** Signed short-lived JWT access tokens + rotating refresh tokens; strict `HttpOnly`/`Secure`/`SameSite` cookies or Bearer validation; logout revocation.
+- **V2 Authentication:** Time-limited single-use 6-digit OTPs (5-minute TTL, hashed with HMAC-SHA256 + server pepper, 5-attempt cap), scrypt (`N=16384, r=8, p=1`) + random salt password hashing, brute-force account lockout & rate limiting.
+- **V3 Session Management:** Signed short-lived JWT access tokens + rotating refresh tokens with family reuse revocation; strict `HttpOnly`/`Secure`/`SameSite` cookies + `X-CSRF-Token` double-submit validation (including `/auth/refresh` and `/auth/logout`).
 - **V4 Access Control:** Default-deny RBAC + mandatory server-side `organisation_id` scoping on every resource query and transition.
 - **V5 Validation & Encoding:** Strict Pydantic v2 schemas, reject unexpected fields (`extra="forbid"` where appropriate), file magic-byte/MIME/size checks, no raw HTML interpolation.
 - **V7 Logging & Auditing:** `X-Request-ID` propagation, structured JSON logs, zero secret/token logging, immutable `audit_events`.

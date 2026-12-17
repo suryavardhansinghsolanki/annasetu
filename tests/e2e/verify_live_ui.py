@@ -132,11 +132,20 @@ def main() -> int:
             page.get_by_role("button", name="Admin / Zone Coordinator").click()
             page.get_by_text("Admin Master Console (Full Platform Access)").wait_for(timeout=5000)
 
-            # Verify robots.txt & sitemap.xml
+            # Verify robots.txt, sitemap.xml & API security headers
             robots_resp = httpx.get("http://127.0.0.1:4173/robots.txt")
             assert robots_resp.status_code == 200 and "Disallow: /admin" in robots_resp.text
             sitemap_resp = httpx.get("http://127.0.0.1:4173/sitemap.xml")
             assert sitemap_resp.status_code == 200 and "<urlset" in sitemap_resp.text
+            health_resp = httpx.get("http://127.0.0.1:8000/api/v1/health")
+            assert health_resp.headers.get("X-Content-Type-Options") == "nosniff"
+            assert health_resp.headers.get("X-Frame-Options") == "DENY"
+            assert "Content-Security-Policy" in health_resp.headers
+
+            # Keyboard Tab focus check on authenticated portal
+            page.keyboard.press("Tab")
+            focused_tag = page.evaluate("document.activeElement ? document.activeElement.tagName : 'NONE'")
+            assert focused_tag != "BODY" and focused_tag != "NONE", "Keyboard Tab focus did not advance cleanly"
 
             # 2. Smart Matching 500-portion split (as Admin)
             page.locator("header nav").get_by_role("link", name="Match").click()
@@ -263,6 +272,18 @@ def main() -> int:
                     page.wait_for_timeout(600)
                 overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
                 assert not overflow, f"Desktop horizontal overflow detected on {route}"
+                a11y_issues = page.evaluate(
+                    """() => {
+                        const issues = [];
+                        if (document.querySelectorAll('main').length !== 1) issues.push('missing single <main>');
+                        if (document.querySelectorAll('h1').length !== 1) issues.push('missing single <h1>');
+                        for (const img of document.querySelectorAll('img')) {
+                            if (!img.hasAttribute('alt')) issues.push('img missing alt');
+                        }
+                        return issues;
+                    }"""
+                )
+                assert not a11y_issues, f"Accessibility defect on {route}: {a11y_issues}"
 
             mobile_ctx = browser.new_context(viewport={"width": 360, "height": 800}, has_touch=True)
             m_page = mobile_ctx.new_page()
@@ -287,12 +308,19 @@ def main() -> int:
                     m_page.wait_for_timeout(600)
                 overflow = m_page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
                 assert not overflow, f"360px mobile horizontal overflow detected on {route}"
+                if route not in {"/auth", "/", "/about", "/impact"}:
+                    assert m_page.locator("nav[aria-label='Mobile navigation']").is_visible(), (
+                        f"Mobile bottom navigation missing on {route}"
+                    )
 
             assert not page_errors, f"Uncaught JS page errors: {page_errors}"
             assert not local_failures, f"Local asset/API request failures: {local_failures}"
 
             browser.close()
-        print("E2E_SUCCESS: All 15 routes verified on Desktop (1280px) and Mobile (360px) with 0 overflow & 0 console errors!")
+        print(
+            "E2E_SUCCESS: All 15 routes verified on Desktop (1280px) & Mobile (360px) "
+            "(0 overflow, 0 errors, security headers & accessibility pass clean)!"
+        )
         return 0
     finally:
         for proc in (api_proc, web_proc):

@@ -1,13 +1,25 @@
 # PROGRESS.md — AnnaSetu Build Log
 
 ## Current Status
-- **Active Phase:** Phase 4 Complete (UI Redesign Verified Desktop + 360px Mobile) — Waiting for `next phase` (Phase 5: Security Hardening & Full Verification)
+- **Active Phase:** Phase 5 Complete (Security Hardening, Dependency Audits, Accessibility & Load Verification) — Waiting for `next phase` (Phase 6: Go Live)
 - **Last Updated:** 2026-12-18
 - **Next Gate:** Push commits to GitHub locally (`git push -u origin main`) and reply `next phase`.
 
 ---
 
 ## Phase Log
+
+### Phase 5 (Security Hardening & Full Verification): Complete & Verified Locally
+- **Implemented & Fixed:**
+  1. **CSRF & Session Cookie Hardening (`api/app/core/auth.py`, `api/app/api/v1/auth.py`, `api/app/core/config.py`, `frontend/src/lib/api.ts`):** Extracted shared `verify_csrf_double_submit` and enforced `X-CSRF-Token` validation on `/auth/refresh` and `/auth/logout`; updated `api.ts` refresh retries to attach `X-CSRF-Token`; added `COOKIE_SAMESITE="none"` Secure-flag production guard; added `PASSWORD_LOGIN_FAILED` audit logging; added bounded rate-limiter bucket pruning (`10,000` cap) and rate limits on `/auth/refresh`, `/auth/demo-login`, and `/auth/admin/bootstrap`.
+  2. **Upload DoS, Path Traversal & Webhook Fail-Closed (`api/app/api/v1/donations.py`, `api/app/api/v1/platform.py`):** Bounded evidence reads (`MAX_UPLOAD_BYTES + 1` -> `413 FILE_TOO_LARGE`), enforced `^[0-9a-f]{32}\.(jpg|png|webp)$` + `.resolve().is_relative_to(...)` on evidence retrieval, blocked empty `META_APP_SECRET` webhooks in `production` (`403 WEBHOOK_SECRET_UNCONFIGURED`), capped webhook payload size (`64 KiB`), and caught malformed JSON (`400`).
+  3. **Production Runtime Dependency Audit Fixes (`frontend/package.json`, `frontend/src/App.tsx`):** Upgraded `react-router-dom` from `6.28.1` to `^7.18.8` (resolving open-redirect/ReDoS runtime CVEs; removed deprecated `<BrowserRouter future>` prop) and upgraded `pytest>=9.2.0` + `pytest-asyncio>=1.5.0`.
+  4. **OWASP & Accessibility Docs/E2E (`docs/LEGAL_AND_DATA_PRIVACY.md`, `tests/api/test_phase5_security_hardening.py`, `tests/e2e/verify_live_ui.py`):** Aligned OWASP ASVS `scrypt` / CSRF documentation, added penetration/concurrency/cold-start tests (`test_phase5_security_hardening.py`), and verified security headers, keyboard Tab focus, single `<main>`/`<h1>`, `<img alt>`, and mobile bottom-nav landmarks.
+- **Verified Evidence:**
+  - `npm --prefix frontend audit --omit=dev`: `found 0 vulnerabilities`; `pip-audit --local -s osv` (cached/OSV check on identical Python deps): `No known vulnerabilities found` (note: external OSV feed blipped on retry without cache).
+  - `npm --prefix frontend run lint`, `typecheck`, `test` (`8/8`), `build` (`33` PWA entries): all exited `0`.
+  - `ruff check`, `mypy` (`28` files), `pytest tests/api -v` (`38/38` passed): all exited `0`.
+  - `tests/e2e/verify_live_ui.py`: passed all 15 routes on Desktop (`1280px`) and Mobile (`360px`) with `0` overflow, `0` errors, security headers & accessibility checks clean.
 
 ### Phase 4 (UI Redesign & Responsive Polish): Complete & Verified Locally
 - **Implemented & Fixed:**

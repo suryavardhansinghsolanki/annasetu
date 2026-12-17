@@ -143,21 +143,31 @@ def test_cookie_csrf_and_refresh_rotation_reuse_detection(
     )
     assert with_csrf.status_code == 201
 
-    # Rotate refresh token once -> succeeds and issues new refresh cookie
-    refreshed = client.post("/api/v1/auth/refresh")
+    # Cookie refresh & logout WITHOUT X-CSRF-Token must be blocked (403)
+    no_csrf_refresh = client.post("/api/v1/auth/refresh")
+    assert no_csrf_refresh.status_code == 403
+    assert no_csrf_refresh.json()["code"] == "CSRF_VALIDATION_FAILED"
+
+    no_csrf_logout = client.post("/api/v1/auth/logout")
+    assert no_csrf_logout.status_code == 403
+    assert no_csrf_logout.json()["code"] == "CSRF_VALIDATION_FAILED"
+
+    # Rotate refresh token once WITH X-CSRF-Token -> succeeds and issues new refresh cookie
+    refreshed = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf_cookie})
     assert refreshed.status_code == 200
     new_refresh = client.cookies.get("annasetu_refresh")
-    assert new_refresh and new_refresh != old_refresh
+    new_csrf = client.cookies.get("annasetu_csrf")
+    assert new_refresh and new_refresh != old_refresh and new_csrf
 
     # Replay the OLD rotated refresh token -> TOKEN_REUSE_DETECTED & whole family revoked!
     client.cookies.set("annasetu_refresh", old_refresh)
-    replay = client.post("/api/v1/auth/refresh")
+    replay = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": new_csrf})
     assert replay.status_code == 401
     assert replay.json()["code"] == "TOKEN_REUSE_DETECTED"
 
     # Even the newer token in that compromised family is now revoked
     client.cookies.set("annasetu_refresh", new_refresh)
-    after_revoke = client.post("/api/v1/auth/refresh")
+    after_revoke = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": new_csrf})
     assert after_revoke.status_code == 401
 
 

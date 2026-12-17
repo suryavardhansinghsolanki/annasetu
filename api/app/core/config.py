@@ -115,6 +115,8 @@ class Settings(BaseSettings):
                 )
             if "*" in self.cors_origin_list or not self.cors_origin_list:
                 raise ValueError("CORS_ORIGINS must specify explicit origins without '*' in production.")
+            if self.COOKIE_SAMESITE == "none" and not self.cookie_secure_flag:
+                raise ValueError("COOKIE_SAMESITE='none' requires Secure cookies in production.")
             if self.ADMIN_BOOTSTRAP_SECRET and (
                 len(self.ADMIN_BOOTSTRAP_SECRET) < 24
                 or self.ADMIN_BOOTSTRAP_SECRET.startswith(_WEAK_SECRET_PREFIXES)

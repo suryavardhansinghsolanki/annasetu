@@ -122,11 +122,15 @@ async function apiRequest<T>(
     credentials: "include",
   });
 
-  if (response.status === 401 && retryRefresh && !path.includes("/auth/refresh") && getCookieValue("annasetu_csrf")) {
+  const csrf = getCookieValue("annasetu_csrf");
+  if (response.status === 401 && retryRefresh && !path.includes("/auth/refresh") && csrf) {
     const refreshed = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
       method: "POST",
       credentials: "include",
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        "X-CSRF-Token": csrf,
+      },
     });
     if (refreshed.ok) {
       return apiRequest<T>(path, options, false);

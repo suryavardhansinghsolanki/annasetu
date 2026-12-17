@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 import uuid
 from datetime import UTC, datetime
@@ -45,6 +46,7 @@ from app.services.screening import (
 from app.services.storage import store_private_evidence, verify_local_evidence_signature
 
 router = APIRouter(tags=["Donations & Safety"])
+_EVIDENCE_STORAGE_KEY_RE = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
 
 
 class CreateDonationBody(BaseModel):
@@ -258,7 +260,13 @@ async def upload_evidence(
                 message="Donor organisation must be verified before uploading evidence.",
             )
     settings: Settings = request.app.state.settings
-    raw = await file.read()
+    raw = await file.read(settings.MAX_UPLOAD_BYTES + 1)
+    if len(raw) > settings.MAX_UPLOAD_BYTES:
+        raise AppError(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            code="FILE_TOO_LARGE",
+            message=f"Evidence image exceeds maximum size of {settings.MAX_UPLOAD_BYTES} bytes.",
+        )
     stored = store_private_evidence(
         raw_bytes=raw,
         content_type=file.content_type or "",
@@ -281,14 +289,15 @@ async def get_signed_evidence(
     sig: str = Query(...),
 ) -> FileResponse:
     settings: Settings = request.app.state.settings
-    if "/" in storage_key or "\\" in storage_key or ".." in storage_key:
+    if not _EVIDENCE_STORAGE_KEY_RE.fullmatch(storage_key):
         raise AppError(status_code=400, code="INVALID_KEY", message="Invalid storage key.")
     if not verify_local_evidence_signature(storage_key, exp, sig, settings):
         raise AppError(
             status_code=403, code="INVALID_OR_EXPIRED_URL", message="Signed URL expired or invalid."
         )
-    file_path = Path("local_storage") / "evidence" / storage_key
-    if not file_path.exists():
+    base_dir = (Path("local_storage") / "evidence").resolve()
+    file_path = (base_dir / storage_key).resolve()
+    if not file_path.is_relative_to(base_dir) or not file_path.exists():
         raise AppError(status_code=404, code="EVIDENCE_NOT_FOUND", message="Evidence file not found.")
     return FileResponse(path=file_path)
 

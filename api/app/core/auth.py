@@ -24,6 +24,7 @@ from app.db.session import get_db_session
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 _RATE_BUCKETS: dict[str, list[float]] = defaultdict(list)
+_MAX_RATE_BUCKETS = 10_000
 
 
 @dataclass(frozen=True)
@@ -132,6 +133,10 @@ def enforce_rate_limit(request: Request, bucket_prefix: str, limit_per_min: int 
     client_ip = request.client.host if request.client else "unknown"
     key = f"{bucket_prefix}:{client_ip}"
     now = time.monotonic()
+    if len(_RATE_BUCKETS) >= _MAX_RATE_BUCKETS:
+        stale = [k for k, vals in _RATE_BUCKETS.items() if not vals or (now - vals[-1]) >= 60.0]
+        for k in stale:
+            _RATE_BUCKETS.pop(k, None)
     recent = [ts for ts in _RATE_BUCKETS[key] if now - ts < 60.0]
     if len(recent) >= max_calls:
         raise AppError(
@@ -141,6 +146,18 @@ def enforce_rate_limit(request: Request, bucket_prefix: str, limit_per_min: int 
         )
     recent.append(now)
     _RATE_BUCKETS[key] = recent
+
+
+def verify_csrf_double_submit(request: Request) -> None:
+    """Enforce double-submit X-CSRF-Token validation for cookie-authenticated mutations."""
+    csrf_cookie = request.cookies.get("annasetu_csrf", "")
+    csrf_header = request.headers.get("X-CSRF-Token", "")
+    if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="CSRF_VALIDATION_FAILED",
+            message="Invalid or missing CSRF verification token.",
+        )
 
 
 def get_current_actor(
@@ -164,14 +181,7 @@ def get_current_actor(
         )
 
     if used_cookie and request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
-        csrf_cookie = request.cookies.get("annasetu_csrf", "")
-        csrf_header = request.headers.get("X-CSRF-Token", "")
-        if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
-            raise AppError(
-                status_code=status.HTTP_403_FORBIDDEN,
-                code="CSRF_VALIDATION_FAILED",
-                message="Invalid or missing CSRF verification token.",
-            )
+        verify_csrf_double_submit(request)
 
     settings: Settings = request.app.state.settings
     try:
