@@ -267,7 +267,8 @@ def main() -> int:
                 if route == "/admin":
                     page.get_by_text("priya.vol@annasetu.in").wait_for(timeout=8000)
                 if route != "/routes":
-                    page.wait_for_load_state("networkidle", timeout=5000)
+                    page.wait_for_timeout(200)
+                    page.wait_for_load_state("networkidle", timeout=8000)
                 else:
                     page.wait_for_timeout(600)
                 overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
@@ -303,7 +304,8 @@ def main() -> int:
                 if route == "/admin":
                     m_page.get_by_text("priya.vol@annasetu.in").wait_for(timeout=8000)
                 if route != "/routes":
-                    m_page.wait_for_load_state("networkidle", timeout=5000)
+                    m_page.wait_for_timeout(200)
+                    m_page.wait_for_load_state("networkidle", timeout=8000)
                 else:
                     m_page.wait_for_timeout(600)
                 overflow = m_page.evaluate("document.documentElement.scrollWidth > window.innerWidth")

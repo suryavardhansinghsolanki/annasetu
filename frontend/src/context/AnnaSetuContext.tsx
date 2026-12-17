@@ -164,11 +164,18 @@ interface PersistedState {
   matchingWeights?: MatchingWeights;
 }
 
+const IS_PROD_MODE = import.meta.env.VITE_APP_ENV === "production";
+
 function loadPersistedState(): PersistedState | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as PersistedState;
+    const parsed = JSON.parse(raw) as PersistedState;
+    if (IS_PROD_MODE) {
+      // Production strictly uses live API data — never hydrate cached synthetic/demo records.
+      return { locale: parsed.locale, lowDataMode: parsed.lowDataMode };
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -188,7 +195,7 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
   const [approvalStatus, setApprovalStatus] = useState<ApprovalStatus>("PENDING");
   const [emailVerified, setEmailVerified] = useState(false);
   const [demoEnabled, setDemoEnabled] = useState(
-    import.meta.env.VITE_APP_ENV !== "production" && import.meta.env.VITE_SHOW_DEMO_BANNER !== "false"
+    !IS_PROD_MODE && import.meta.env.VITE_SHOW_DEMO_BANNER !== "false"
   );
   const [authLoading, setAuthLoading] = useState(true);
   const authGenerationRef = useRef(0);
@@ -196,61 +203,70 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
   const [backendConnected, setBackendConnected] = useState(false);
   const [healthLoading, setHealthLoading] = useState(true);
 
-  const initialSeed = buildInitialJaipurSeed();
+  const initialSeed = IS_PROD_MODE ? null : buildInitialJaipurSeed();
   const [organisations, setOrganisations] = useState<Organisation[]>(
-    saved?.organisations ?? initialSeed.organisations
+    saved?.organisations ?? initialSeed?.organisations ?? []
   );
   const [demands, setDemands] = useState<ReceiverDemand[]>(
-    saved?.demands ?? initialSeed.demands
+    saved?.demands ?? initialSeed?.demands ?? []
   );
   const [transports, setTransports] = useState<TransportPartner[]>(
-    saved?.transports ?? initialSeed.transports
+    saved?.transports ?? initialSeed?.transports ?? []
   );
-  const [funds, setFunds] = useState<SponsorFund[]>(saved?.funds ?? initialSeed.funds);
+  const [funds, setFunds] = useState<SponsorFund[]>(saved?.funds ?? initialSeed?.funds ?? []);
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>(
-    saved?.ledgerEntries ?? [
-      {
-        id: "led-init-1",
-        fundId: "fund-csr-1",
-        state: "AVAILABLE",
-        amountPaise: 150_000,
-        idempotencyKey: "seed-fund-csr-1",
-        note: "Initial simulated CSR hunger relief pledge [SYNTHETIC DEMO]",
-        actor: "Sponsor Portal Seed",
-        timestampIso: new Date().toISOString(),
-      },
-    ]
+    saved?.ledgerEntries ??
+      (IS_PROD_MODE
+        ? []
+        : [
+            {
+              id: "led-init-1",
+              fundId: "fund-csr-1",
+              state: "AVAILABLE",
+              amountPaise: 150_000,
+              idempotencyKey: "seed-fund-csr-1",
+              note: "Initial simulated CSR hunger relief pledge [SYNTHETIC DEMO]",
+              actor: "Sponsor Portal Seed",
+              timestampIso: new Date().toISOString(),
+            },
+          ])
   );
-  const [batches, setBatches] = useState<DonationBatch[]>(saved?.batches ?? initialSeed.batches);
+  const [batches, setBatches] = useState<DonationBatch[]>(saved?.batches ?? initialSeed?.batches ?? []);
   const [allocations, setAllocations] = useState<AllocationRecord[]>(saved?.allocations ?? []);
   const [jobs, setJobs] = useState<TransportJob[]>(saved?.jobs ?? []);
   const [passportEvents, setPassportEvents] = useState<PassportEvent[]>(
-    saved?.passportEvents ?? [
-      {
-        id: "pe-seed-1",
-        batchId: "batch-500-demo",
-        eventType: "BATCH_SUBMITTED_AND_APPROVED",
-        actor: "Safety Lead [SYNTHETIC DEMO]",
-        summary: "500 veg portions verified under pilot rules; ready for matching split test.",
-        timestampIso: new Date().toISOString(),
-      },
-    ]
+    saved?.passportEvents ??
+      (IS_PROD_MODE
+        ? []
+        : [
+            {
+              id: "pe-seed-1",
+              batchId: "batch-500-demo",
+              eventType: "BATCH_SUBMITTED_AND_APPROVED",
+              actor: "Safety Lead [SYNTHETIC DEMO]",
+              summary: "500 veg portions verified under pilot rules; ready for matching split test.",
+              timestampIso: new Date().toISOString(),
+            },
+          ])
   );
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(
-    saved?.auditEvents ?? [
-      {
-        id: "aud-seed-1",
-        actor: "System Seed",
-        role: "admin",
-        action: "SEED_INITIALIZED",
-        entityType: "system",
-        entityId: "jaipur-demo",
-        detail: "Initialized synthetic Jaipur pilot dataset [SYNTHETIC DEMO].",
-        timestampIso: new Date().toISOString(),
-      },
-    ]
+    saved?.auditEvents ??
+      (IS_PROD_MODE
+        ? []
+        : [
+            {
+              id: "aud-seed-1",
+              actor: "System Seed",
+              role: "admin",
+              action: "SEED_INITIALIZED",
+              entityType: "system",
+              entityId: "jaipur-demo",
+              detail: "Initialized synthetic Jaipur pilot dataset [SYNTHETIC DEMO].",
+              timestampIso: new Date().toISOString(),
+            },
+          ])
   );
-  const [events, setEvents] = useState<WeddingEventPlan[]>(saved?.events ?? initialSeed.events);
+  const [events, setEvents] = useState<WeddingEventPlan[]>(saved?.events ?? initialSeed?.events ?? []);
   const [safetyRules, setSafetyRules] = useState<SafetyRuleConfig>(
     saved?.safetyRules ?? DEFAULT_SAFETY_RULES
   );
@@ -327,11 +343,23 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
     setAuthLoading(true);
     try {
       const [me, demoInfo] = await Promise.all([fetchCurrentUser(), fetchDemoAccounts()]);
-      setDemoEnabled(
+      const liveDemoAllowed =
         demoInfo.demo_enabled &&
-          import.meta.env.VITE_APP_ENV !== "production" &&
-          import.meta.env.VITE_SHOW_DEMO_BANNER !== "false"
-      );
+        !IS_PROD_MODE &&
+        import.meta.env.VITE_SHOW_DEMO_BANNER !== "false";
+      setDemoEnabled(liveDemoAllowed);
+      if (demoInfo.demo_enabled === false) {
+        // Production backend explicitly disables demo mode -> purge synthetic records cleanly.
+        setOrganisations((prev) => prev.filter((o) => !o.isSynthetic));
+        setDemands((prev) => prev.filter((d) => !d.isSynthetic));
+        setTransports((prev) => prev.filter((tr) => !tr.isSynthetic));
+        setFunds((prev) => prev.filter((f) => !f.isSynthetic));
+        setBatches((prev) => prev.filter((b) => !b.isSynthetic));
+        setEvents((prev) => prev.filter((ev) => !ev.isSynthetic));
+        setLedgerEntries((prev) => prev.filter((l) => !l.note.includes("[SYNTHETIC DEMO]")));
+        setPassportEvents((prev) => prev.filter((pe) => !pe.actor.includes("[SYNTHETIC DEMO]")));
+        setAuditEvents((prev) => prev.filter((au) => !au.detail.includes("[SYNTHETIC DEMO]")));
+      }
       if (authGenerationRef.current !== gen) {
         return;
       }
@@ -357,23 +385,25 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      const payload: PersistedState = {
-        locale,
-        lowDataMode,
-        organisations,
-        demands,
-        transports,
-        funds,
-        ledgerEntries,
-        batches,
-        allocations,
-        jobs,
-        passportEvents,
-        auditEvents,
-        events,
-        safetyRules,
-        matchingWeights,
-      };
+      const payload: PersistedState = IS_PROD_MODE
+        ? { locale, lowDataMode }
+        : {
+            locale,
+            lowDataMode,
+            organisations,
+            demands,
+            transports,
+            funds,
+            ledgerEntries,
+            batches,
+            allocations,
+            jobs,
+            passportEvents,
+            auditEvents,
+            events,
+            safetyRules,
+            matchingWeights,
+          };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors in private browsing
@@ -429,6 +459,9 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetDemoSeed = useCallback(() => {
+    if (IS_PROD_MODE || !demoEnabled) {
+      return;
+    }
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -457,7 +490,7 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
         timestampIso: new Date().toISOString(),
       },
     ]);
-  }, []);
+  }, [demoEnabled]);
 
   const registerOrganisation: AnnaSetuContextValue["registerOrganisation"] = (orgInput) => {
     const newOrg: Organisation = {

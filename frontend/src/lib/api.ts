@@ -79,10 +79,27 @@ function resolveApiBase(): string {
   if (typeof window !== "undefined" && (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")) {
     return `http://${window.location.hostname}:8000`;
   }
-  return "http://localhost:8000";
+  return "";
 }
 
 const API_BASE = resolveApiBase();
+let memoryAccessToken: string | null = null;
+let memoryCsrfToken: string | null = null;
+
+function captureAuthSession(payload: AuthSessionResponse): AuthSessionResponse {
+  if (payload.access_token) {
+    memoryAccessToken = payload.access_token;
+  }
+  if (payload.csrf_token) {
+    memoryCsrfToken = payload.csrf_token;
+  }
+  return payload;
+}
+
+function clearMemoryAuthTokens(): void {
+  memoryAccessToken = null;
+  memoryCsrfToken = null;
+}
 
 function getCookieValue(name: string): string {
   if (typeof document === "undefined") return "";
@@ -105,11 +122,14 @@ async function apiRequest<T>(
   const method = (options.method || "GET").toUpperCase();
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
-  if (options.body && !headers.has("Content-Type")) {
+  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  if (!headers.has("Authorization") && memoryAccessToken) {
+    headers.set("Authorization", `Bearer ${memoryAccessToken}`);
+  }
   if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const csrf = getCookieValue("annasetu_csrf");
+    const csrf = getCookieValue("annasetu_csrf") || memoryCsrfToken || "";
     if (csrf) {
       headers.set("X-CSRF-Token", csrf);
     }
@@ -122,7 +142,7 @@ async function apiRequest<T>(
     credentials: "include",
   });
 
-  const csrf = getCookieValue("annasetu_csrf");
+  const csrf = getCookieValue("annasetu_csrf") || memoryCsrfToken || "";
   if (response.status === 401 && retryRefresh && !path.includes("/auth/refresh") && csrf) {
     const refreshed = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
       method: "POST",
@@ -133,8 +153,13 @@ async function apiRequest<T>(
       },
     });
     if (refreshed.ok) {
+      const refreshedData = (await refreshed.json().catch(() => null)) as AuthSessionResponse | null;
+      if (refreshedData) {
+        captureAuthSession(refreshedData);
+      }
       return apiRequest<T>(path, options, false);
     }
+    clearMemoryAuthTokens();
   }
 
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
@@ -206,17 +231,19 @@ export async function signupAccount(input: {
 }
 
 export async function verifyEmailOtp(email: string, otp_code: string): Promise<AuthSessionResponse> {
-  return apiRequest("/api/v1/auth/verify-email", {
+  const res = await apiRequest<AuthSessionResponse>("/api/v1/auth/verify-email", {
     method: "POST",
     body: JSON.stringify({ email, otp_code }),
   });
+  return captureAuthSession(res);
 }
 
 export async function loginWithPassword(email: string, password: string): Promise<AuthSessionResponse> {
-  return apiRequest("/api/v1/auth/login", {
+  const res = await apiRequest<AuthSessionResponse>("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
+  return captureAuthSession(res);
 }
 
 export async function requestLoginOtp(identifier: string): Promise<{
@@ -230,10 +257,11 @@ export async function requestLoginOtp(identifier: string): Promise<{
 }
 
 export async function verifyLoginOtp(identifier: string, otp_code: string): Promise<AuthSessionResponse> {
-  return apiRequest("/api/v1/auth/otp/verify", {
+  const res = await apiRequest<AuthSessionResponse>("/api/v1/auth/otp/verify", {
     method: "POST",
     body: JSON.stringify({ identifier, otp_code }),
   });
+  return captureAuthSession(res);
 }
 
 export async function forgotPasswordRequest(email: string): Promise<{
@@ -258,10 +286,11 @@ export async function resetPasswordWithOtp(
 }
 
 export async function demoLoginRole(role: UserRole): Promise<AuthSessionResponse> {
-  return apiRequest("/api/v1/auth/demo-login", {
+  const res = await apiRequest<AuthSessionResponse>("/api/v1/auth/demo-login", {
     method: "POST",
     body: JSON.stringify({ role }),
   });
+  return captureAuthSession(res);
 }
 
 export async function logoutSession(): Promise<void> {
@@ -269,6 +298,8 @@ export async function logoutSession(): Promise<void> {
     await apiRequest("/api/v1/auth/logout", { method: "POST" });
   } catch {
     // Clear local session state regardless of network status
+  } finally {
+    clearMemoryAuthTokens();
   }
 }
 

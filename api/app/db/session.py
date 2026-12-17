@@ -39,8 +39,11 @@ def create_db_engine(settings: Settings) -> Engine:
             )
         return create_engine(db_url, connect_args=connect_args, future=True)
 
+    # prepare_threshold=None ensures compatibility with Supabase Transaction Pooler (PgBouncer :6543) & Session Pooler (:5432).
+    pg_connect_args: dict[str, Any] = {"prepare_threshold": None} if "+psycopg" in db_url else {}
     return create_engine(
         db_url,
+        connect_args=pg_connect_args,
         pool_size=settings.DB_POOL_SIZE,
         max_overflow=settings.DB_MAX_OVERFLOW,
         pool_pre_ping=True,

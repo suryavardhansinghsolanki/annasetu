@@ -1,13 +1,21 @@
 # PROGRESS.md — AnnaSetu Build Log
 
 ## Current Status
-- **Active Phase:** Phase 5 Complete (Security Hardening, Dependency Audits, Accessibility & Load Verification) — Waiting for `next phase` (Phase 6: Go Live)
+- **Active Phase:** Phase 6 Production Readiness Complete (Zero-Demo Prod Mode, Supabase Storage, Resend OTP, Pooler Fix, Render/Vercel Manifests) — Waiting on user push & cloud deploy steps (`docs/DEPLOY_GO_LIVE.md`) before Phase 7 live verification
 - **Last Updated:** 2026-12-18
-- **Next Gate:** Push commits to GitHub locally (`git push -u origin main`) and reply `next phase`.
+- **Next Gate:** Push `main` to GitHub, follow `docs/DEPLOY_GO_LIVE.md` to deploy Render + Vercel + Supabase + Resend, and share the live URLs + reply `next phase`.
 
 ---
 
 ## Phase Log
+
+### Phase 6 (Go Live Preparation & Real-Data Production Mode): Code Complete & Verified
+- **Implemented:**
+  1. **Zero-Demo Production Frontend (`frontend/src/context/AnnaSetuContext.tsx`):** Added `VITE_APP_ENV === "production"` enforcement so production builds never load `buildInitialJaipurSeed()`, never persist synthetic entities in `localStorage`, and auto-purge synthetic records when the API reports `demo_enabled: false`.
+  2. **Cross-Origin Auth Resilience (`frontend/src/lib/api.ts`):** Added volatile in-memory Bearer/CSRF fallback cleanly alongside primary `httpOnly` cookies (never stored in `localStorage`) and defaulted empty same-origin API base on non-localhost origins.
+  3. **Real Supabase Storage & Pooler (`api/app/services/storage.py`, `api/app/db/session.py`):** Added Supabase private Storage bucket REST upload + short-lived signed URL generation (`STORAGE_PROVIDER="supabase"`), and `prepare_threshold=None` on `postgresql+psycopg` connections for Supabase PgBouncer Pooler compatibility.
+  4. **Deploy Manifests & Guide (`render.yaml`, `.env.example`, `docs/DEPLOY_GO_LIVE.md`):** Documented verified 2026 free-tier limits (Supabase, Render, Vercel, Resend), configured production Render env keys (`ALLOW_MOCK_OTP=false`, `COOKIE_SAMESITE=none`, `EMAIL_PROVIDER=resend`, `STORAGE_PROVIDER=supabase`), and added step-by-step deploy guide.
+  5. **Verified Tests (`tests/api/test_phase6_prod_readiness.py`):** Tested Supabase upload + signed URL mocking, Resend production OTP delivery without `mock_otp_preview`, disabled `/docs` & `/auth/demo-*`, and real Admin bootstrap (`is_synthetic=False`).
 
 ### Phase 5 (Security Hardening & Full Verification): Complete & Verified Locally
 - **Implemented & Fixed:**

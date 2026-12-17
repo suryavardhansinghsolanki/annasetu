@@ -9,6 +9,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
 from fastapi import status
 
 from app.core.config import Settings
@@ -80,6 +81,57 @@ def store_private_evidence(
     digest = hashlib.sha256(raw_bytes).hexdigest()
     ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[verified_mime]
     key = f"{uuid.uuid4().hex}.{ext}"
+
+    if settings.STORAGE_PROVIDER == "supabase":
+        if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
+            raise AppError(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                code="STORAGE_UNCONFIGURED",
+                message="Supabase Storage URL and service role key are required in supabase mode.",
+            )
+        base_url = settings.SUPABASE_URL.rstrip("/")
+        bucket = settings.SUPABASE_STORAGE_BUCKET
+        headers = {
+            "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+            "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+        }
+        with httpx.Client(timeout=10.0) as client:
+            upload_resp = client.post(
+                f"{base_url}/storage/v1/object/{bucket}/{key}",
+                headers={**headers, "Content-Type": verified_mime, "x-upsert": "false"},
+                content=raw_bytes,
+            )
+            if not upload_resp.is_success:
+                raise AppError(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    code="STORAGE_UPLOAD_FAILED",
+                    message="Failed to upload evidence image to Supabase Storage.",
+                )
+            sign_resp = client.post(
+                f"{base_url}/storage/v1/object/sign/{bucket}/{key}",
+                headers={**headers, "Content-Type": "application/json"},
+                json={"expiresIn": settings.SIGNED_URL_TTL_SECONDS},
+            )
+            if not sign_resp.is_success:
+                raise AppError(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    code="STORAGE_SIGN_FAILED",
+                    message="Failed to generate signed URL for uploaded evidence.",
+                )
+            sign_json = sign_resp.json()
+            signed_rel = str(sign_json.get("signedURL") or sign_json.get("signedUrl") or "")
+            if signed_rel.startswith("http"):
+                signed = signed_rel
+            else:
+                signed = f"{base_url}/storage/v1{signed_rel if signed_rel.startswith('/') else '/' + signed_rel}"
+
+        return StoredEvidence(
+            storage_key=key,
+            sha256_hex=digest,
+            content_type=verified_mime,
+            size_bytes=len(raw_bytes),
+            signed_url=signed,
+        )
 
     # Local fallback writes inside an isolated private directory never served as static public files.
     local_dir = Path("local_storage") / "evidence"

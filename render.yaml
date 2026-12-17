@@ -14,6 +14,22 @@ services:
         value: production
       - key: ALLOW_MOCK_OTP
         value: "false"
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: EMAIL_FROM
+        value: "AnnaSetu <onboarding@resend.dev>"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: STORAGE_PROVIDER
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: annasetu-evidence
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_DATABASE_URL
@@ -22,6 +38,14 @@ services:
         generateValue: true
       - key: TOKEN_PEPPER
         generateValue: true
+      - key: ADMIN_BOOTSTRAP_EMAIL
+        sync: false
+      - key: ADMIN_BOOTSTRAP_PASSWORD
+        sync: false
+      - key: ADMIN_BOOTSTRAP_SECRET
+        generateValue: true
+      - key: API_BASE_URL
+        sync: false
       - key: FRONTEND_URL
         sync: false
       - key: CORS_ORIGINS
