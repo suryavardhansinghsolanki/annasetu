@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Award, CheckCircle2, Clock, Truck, XCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Card, Confirm, Stat, Toast, EmptyState, Skeleton } from "../components/ui";
 import { SeoHead } from "../components/SeoHead";
 import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
@@ -16,6 +18,7 @@ import {
 
 export function VolunteerTransportPage() {
   const {
+    locale,
     activeRole,
     activeOrgId,
     jobs,
@@ -30,13 +33,19 @@ export function VolunteerTransportPage() {
   const [cancelNotes, setCancelNotes] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const [loading, setLoading] = useState(true),
+    [failed, setFailed] = useState(false);
   const loadVolunteerLive = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
     try {
       const [jList, prof] = await Promise.all([fetchServerJobs(), fetchVolunteerProfile()]);
       setServerJobs(jList);
       setVolProfile(prof);
     } catch {
-      // Optional offline fallback
+      setFailed(true);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -45,13 +54,9 @@ export function VolunteerTransportPage() {
   }, [loadVolunteerLive]);
 
   const scopedJobs =
-    activeRole === "admin" || !activeOrgId
-      ? jobs
-      : jobs.filter((j) => j.driverId === activeOrgId);
+    activeRole === "admin" || !activeOrgId ? jobs : jobs.filter((j) => j.driverId === activeOrgId);
   const scopedTransports =
-    activeRole === "admin" || !activeOrgId
-      ? transports
-      : transports.filter((t) => t.id === activeOrgId);
+    activeRole === "admin" || !activeOrgId ? transports : transports.filter((t) => t.id === activeOrgId);
 
   return (
     <>
@@ -62,37 +67,90 @@ export function VolunteerTransportPage() {
         indexable={false}
       />
 
-      <div className="space-y-6">
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-4">
-          <div className="flex items-center gap-2">
-            <Truck className="h-5 w-5 text-brand-800" aria-hidden="true" />
-            <h1 className="text-xl font-bold text-stone-950">Transport Job Offers &amp; Replanning</h1>
+      <div className="stack">
+        <div className="page-head row">
+          <div>
+            <h1>{locale === "hi" ? "परिवहन और डिलीवरी" : "Transport Job Offers & Replanning"}</h1>
+            <p>
+              {locale === "hi"
+                ? "अपनी शिफ्ट और डिलीवरी देखें।"
+                : "Manage your shift and confirm each pickup along the route."}
+            </p>
           </div>
-
-          {feedback && (
-            <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs font-semibold text-sky-950">
-              {feedback}
-            </p>
-          )}
-
+          <div className="actions">
+            <Link to="/routes" className="btn secondary">
+              View route
+            </Link>
+            <Link to="/passport" className="btn primary">
+              Handover
+            </Link>
+          </div>
+        </div>
+        {failed && (
+          <Toast tone="warning">
+            Could not refresh server data. Local records are shown below.{" "}
+            <button className="underline" onClick={() => void loadVolunteerLive()}>
+              Retry
+            </button>
+          </Toast>
+        )}
+        {feedback && (
+          <Toast
+            tone={/error|failed|invalid|expired/i.test(feedback) ? "danger" : "success"}
+            onClose={() => setFeedback(null)}
+          >
+            {feedback}
+          </Toast>
+        )}
+        {loading ? (
+          <Skeleton />
+        ) : (
+          <div className="stats">
+            <Stat
+              label="Offers"
+              icon={Truck}
+              value={[...serverJobs, ...scopedJobs].filter((j) => j.status === "OFFERED").length}
+            />
+            <Stat
+              label="Completed trips"
+              icon={CheckCircle2}
+              tone="info"
+              value={
+                volProfile?.delivered_jobs_count ??
+                scopedTransports.reduce((n, t) => n + t.completedDeliveries, 0)
+              }
+            />
+            <Stat
+              label="Service hours"
+              icon={Clock}
+              tone="warning"
+              value={
+                volProfile?.service_hours ??
+                (scopedTransports.reduce((n, t) => n + t.serviceMinutes, 0) / 60).toFixed(1)
+              }
+            />
+          </div>
+        )}
+        <Card className="stack">
+          <h2>{locale === "hi" ? "डिलीवरी सूची" : "Delivery queue"}</h2>
           {serverJobs.length === 0 && scopedJobs.length === 0 ? (
-            <p className="rounded-xl bg-stone-50 p-4 text-xs text-stone-600">
-              No active dispatch jobs assigned to you yet.
-            </p>
+            <EmptyState icon={Truck} title="No assigned trips">
+              Start a shift to receive offers. Pickups and delivery details will appear here.
+            </EmptyState>
           ) : (
             <div className="space-y-3">
               {serverJobs.map((sj) => (
                 <article
                   key={sj.id}
-                  className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 text-xs space-y-2.5"
+                  className="rounded-xl border border-soft tint-success p-4 text-xs space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <strong className="text-sm text-stone-900">
+                    <strong className="text-sm">
                       {sj.batch_code} · {sj.food_name} ({sj.allocated_portions} portions)
                     </strong>
                     <StatusPill status={sj.status as "OFFERED"} />
                   </div>
-                  <p className="text-stone-700">
+                  <p>
                     <strong>Route:</strong> {sj.pickup_label} → {sj.drop_label} ·{" "}
                     <strong>{sj.distance_km} km</strong> · ETA ~{sj.eta_minutes} min
                   </p>
@@ -106,9 +164,13 @@ export function VolunteerTransportPage() {
                               await acceptServerJob(sj.id);
                               setFeedback(`Accepted server job ${sj.id}.`);
                               await loadVolunteerLive();
-                            })();
+                            })().catch((err) =>
+                              setFeedback(
+                                err instanceof Error ? err.message : "Could not complete the action.",
+                              ),
+                            );
                           }}
-                          className="min-h-[40px] rounded-xl bg-brand-800 px-3 font-bold text-white"
+                          className="min-h-[40px] rounded-xl action-fill px-3 font-bold text-white"
                         >
                           Accept Offer
                         </button>
@@ -119,41 +181,61 @@ export function VolunteerTransportPage() {
                             type="text"
                             value={otpInputs[sj.id] ?? ""}
                             onChange={(e) => setOtpInputs((p) => ({ ...p, [sj.id]: e.target.value }))}
+                            aria-label="Pickup OTP"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
                             placeholder="Pickup OTP"
-                            className="min-h-[40px] w-28 rounded-xl border border-stone-300 bg-white px-2.5"
+                            className="min-h-[40px] w-28 rounded-xl border border-soft paper px-2.5"
                           />
                           <button
                             type="button"
                             onClick={() => {
                               void (async () => {
                                 try {
-                                  await pickupServerJob(sj.id, otpInputs[sj.id] ?? "", sj.allocated_portions);
+                                  await pickupServerJob(
+                                    sj.id,
+                                    otpInputs[sj.id] ?? "",
+                                    sj.allocated_portions,
+                                  );
                                   setFeedback("Pickup OTP verified on server.");
                                   await loadVolunteerLive();
                                 } catch (err) {
                                   setFeedback(err instanceof Error ? err.message : "OTP error.");
                                 }
-                              })();
+                              })().catch((err) =>
+                                setFeedback(
+                                  err instanceof Error ? err.message : "Could not complete the action.",
+                                ),
+                              );
                             }}
-                            className="min-h-[40px] rounded-xl bg-emerald-800 px-3 font-bold text-white"
+                            className="min-h-[40px] rounded-xl action-fill px-3 font-bold text-white"
                           >
                             Verify Pickup OTP
                           </button>
                         </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
+                      <Confirm
+                        variant="danger"
+                        title="Cancel this trip?"
+                        detail="This releases the job for replanning."
+
+                        onConfirm={() => {
                           void (async () => {
-                            const res = await cancelServerJob(sj.id, cancelNotes[sj.id] || "Vehicle unavailable");
+                            const res = await cancelServerJob(
+                              sj.id,
+                              cancelNotes[sj.id] || "Vehicle unavailable",
+                            );
                             setFeedback(`Cancelled server job (replanned=${String(res.replanned)}).`);
                             await loadVolunteerLive();
-                          })();
+                          })().catch((err) =>
+                            setFeedback(
+                              err instanceof Error ? err.message : "Could not complete the action.",
+                            ),
+                          );
                         }}
-                        className="min-h-[40px] rounded-xl border border-red-300 bg-red-50 px-3 font-bold text-red-900"
                       >
                         Cancel &amp; Replan
-                      </button>
+                      </Confirm>
                     </div>
                   )}
                 </article>
@@ -161,24 +243,25 @@ export function VolunteerTransportPage() {
               {scopedJobs.map((job) => (
                 <article
                   key={job.id}
-                  className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs space-y-2.5"
+                  className="rounded-xl border border-soft tint p-4 text-xs space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <strong className="text-sm text-stone-900">{job.driverName}</strong>
-                      <span className="ml-2 font-mono text-stone-500">({job.mode})</span>
+                      <strong className="text-sm">{job.driverName}</strong>
+                      <span className="ml-2 font-mono subdued">({job.mode})</span>
                     </div>
                     <StatusPill status={job.status} />
                   </div>
 
-                  <p className="text-stone-700">
+                  <p>
                     <strong>Route:</strong> {job.pickupLocation.label} → {job.dropLocation.label} ·{" "}
                     <strong>{job.distanceKm} km</strong> · ETA ~{job.etaMinutes} min ·{" "}
-                    <strong>Est. Payout:</strong> ₹{(job.estimatedCostPaise / 100).toFixed(2)} (simulated)
+                    <strong>Est. Payout:</strong> ₹{(job.estimatedCostPaise / 100).toFixed(2)}{" "}
+                    (simulated)
                   </p>
 
                   {job.cancellationReason && (
-                    <p className="text-red-800">Cancellation reason: {job.cancellationReason}</p>
+                    <p className="color-danger">Cancellation reason: {job.cancellationReason}</p>
                   )}
 
                   {(job.status === "OFFERED" || job.status === "ACCEPTED") && (
@@ -188,9 +271,11 @@ export function VolunteerTransportPage() {
                           type="button"
                           onClick={() => {
                             acceptJobOffer(job.id);
-                            setFeedback(`Accepted job ${job.id}. Proceed to Passport page for OTP pickup.`);
+                            setFeedback(
+                              `Accepted job ${job.id}. Proceed to Passport page for OTP pickup.`,
+                            );
                           }}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-brand-800 px-4 font-bold text-white"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl action-fill px-4 font-bold text-white"
                         >
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                           <span>Accept Offer</span>
@@ -200,22 +285,21 @@ export function VolunteerTransportPage() {
                       <input
                         type="text"
                         value={cancelNotes[job.id] ?? ""}
-                        onChange={(e) =>
-                          setCancelNotes((p) => ({ ...p, [job.id]: e.target.value }))
-                        }
-                        placeholder="Reason if cancelling..."
-                        className="min-h-[44px] min-w-[180px] flex-1 rounded-xl border border-stone-300 bg-white px-3"
+                        onChange={(e) => setCancelNotes((p) => ({ ...p, [job.id]: e.target.value }))}
+                        aria-label="Reason for cancelling"
+                        placeholder="Reason if cancelling"
+                        className="min-h-[44px] min-w-[180px] flex-1 rounded-xl border border-soft paper px-3"
                       />
                       <button
                         type="button"
                         onClick={() => {
                           const res = cancelJobOfferAndReplan(
                             job.id,
-                            cancelNotes[job.id] || "Vehicle unavailable"
+                            cancelNotes[job.id] || "Vehicle unavailable",
                           );
                           setFeedback(res.message);
                         }}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-red-300 bg-red-50 px-3.5 font-bold text-red-900"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-soft tint-danger px-3.5 font-bold color-danger"
                       >
                         <XCircle className="h-4 w-4" aria-hidden="true" />
                         <span>Cancel &amp; Auto-Replan</span>
@@ -226,27 +310,25 @@ export function VolunteerTransportPage() {
               ))}
             </div>
           )}
-        </section>
+        </Card>
 
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-4">
+        <Card className="stack">
           <div className="flex items-center gap-2">
-            <Award className="h-5 w-5 text-brand-800" aria-hidden="true" />
-            <h2 className="text-base font-bold text-stone-950">
-              Volunteer Shifts, Training &amp; Service-Hour Certificate
-            </h2>
+            <Award className="h-5 w-5 color-success" aria-hidden="true" />
+            <h2>Shifts, training & milestones</h2>
           </div>
 
           {volProfile && (
-            <div className="rounded-xl border border-brand-700/20 bg-brand-50/60 p-4 text-xs space-y-2">
+            <div className="rounded-xl border border-soft tint-success p-4 text-xs space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong className="text-sm text-stone-950">
+                <strong className="text-sm">
                   {volProfile.full_name} · {volProfile.milestone_badge}
                 </strong>
-                <span className="rounded-full bg-white px-2.5 py-0.5 font-bold text-brand-900 border border-brand-200">
-                  {volProfile.shift_active ? "SERVER SHIFT ON" : "SERVER SHIFT OFF"}
+                <span className="rounded-full paper px-2.5 py-0.5 font-bold color-success border border-soft">
+                  {volProfile.shift_active ? "On shift" : "Off shift"}
                 </span>
               </div>
-              <p className="text-stone-700">
+              <p>
                 {volProfile.vehicle_type} · Confirmed Deliveries:{" "}
                 <strong>{volProfile.delivered_jobs_count}</strong> · Confirmed Portions:{" "}
                 <strong>{volProfile.confirmed_portions_delivered}</strong> · Verified Service Hours:{" "}
@@ -258,43 +340,46 @@ export function VolunteerTransportPage() {
                   void (async () => {
                     try {
                       await toggleServerVolunteerShift();
+                      setFeedback("Your shift status has been updated.");
                       await loadVolunteerLive();
                     } catch (err) {
                       setFeedback(err instanceof Error ? err.message : "Shift toggle failed.");
                     }
-                  })();
+                  })().catch((err) =>
+                    setFeedback(err instanceof Error ? err.message : "Could not complete the action."),
+                  );
                 }}
-                className="min-h-[40px] rounded-xl border border-stone-300 bg-white px-4 font-bold text-stone-800 hover:bg-stone-100"
+                className="min-h-[40px] rounded-xl border border-soft paper px-4 font-bold"
               >
                 {volProfile.shift_active ? "End Server Shift" : "Start Server Shift"}
               </button>
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {scopedTransports.map((t) => (
-              <div key={t.id} className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs space-y-2">
+              <div key={t.id} className="rounded-xl border border-soft tint p-4 text-xs space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <strong className="text-stone-900">{t.name}</strong>
+                  <strong>{t.name}</strong>
                   <span
                     className={`rounded-full px-2 py-0.5 font-bold ${
-                      t.shiftActive
-                        ? "bg-emerald-100 text-emerald-900"
-                        : "bg-stone-200 text-stone-700"
+                      t.shiftActive ? "success" : "neutral"
                     }`}
                   >
                     {t.shiftActive ? "SHIFT ON" : "OFF SHIFT"}
                   </span>
                 </div>
-                <p className="text-stone-600">{t.vehicleType} · Max {t.maxPortions} portions</p>
-                <p className="flex items-center gap-1.5 text-stone-700">
-                  <Clock className="h-3.5 w-3.5 text-brand-800" aria-hidden="true" />
+                <p className="subdued">
+                  {t.vehicleType} · Max {t.maxPortions} portions
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 color-success" aria-hidden="true" />
                   <span>
                     Confirmed deliveries: <strong>{t.completedDeliveries}</strong> ·{" "}
                     <strong>{(t.serviceMinutes / 60).toFixed(1)} hrs</strong>
                   </span>
                 </p>
-                <p className="text-[11px] text-emerald-900 font-semibold">
+                <p className="text-xs color-success font-semibold">
                   {t.trainingCompleted ? "Food-handling briefing completed" : "Training pending"} ·{" "}
                   {t.completedDeliveries >= 25
                     ? "Milestone: 25+ Rescues"
@@ -305,14 +390,14 @@ export function VolunteerTransportPage() {
                 <button
                   type="button"
                   onClick={() => toggleVolunteerShift(t.id)}
-                  className="min-h-[40px] w-full rounded-xl border border-stone-300 bg-white font-bold text-stone-800 hover:bg-stone-100"
+                  className="min-h-[40px] w-full rounded-xl border border-soft paper font-bold"
                 >
                   {t.shiftActive ? "End Opt-In Shift" : "Start Opt-In Shift"}
                 </button>
               </div>
             ))}
           </div>
-        </section>
+        </Card>
       </div>
     </>
   );

@@ -1,0 +1,35 @@
+.route-split {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+}
+.stop-pin {
+  display: grid;
+  place-content: center;
+  background: #14532d;
+  color: white;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 2px 7px #10291955;
+  font-size: 14px;
+  font-weight: bold;
+}
+.stop-pin:not(.DONOR) {
+  background: #215a84;
+}
+.workspace .leaflet-container {
+  isolation: isolate;
+  background-color: #e5ebdf;
+  background-image:
+    linear-gradient(#14532d15 1px, transparent 1px),
+    linear-gradient(90deg, #14532d15 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+.workspace .leaflet-container .leaflet-control-attribution {
+  color: #14532d;
+}
+@media (max-width: 1150px) {
+  .route-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

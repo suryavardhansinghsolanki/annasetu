@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapPin, Route, WifiOff } from "lucide-react";
+import { Card, Stat, Toast } from "../components/ui";
+import { Clock, Utensils } from "lucide-react";
+import "./routes.css";
 import { SeoHead } from "../components/SeoHead";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 import { estimateCityTravelMinutes } from "../lib/engines";
@@ -49,7 +52,8 @@ const MULTI_PICKUP_STOPS: Array<{
 ];
 
 export function RouteMapPage() {
-  const { lowDataMode } = useAnnaSetu();
+  const { locale, lowDataMode } = useAnnaSetu();
+  const [tileError, setTileError] = useState(false);
   const [forceLoadInLowData, setForceLoadInLowData] = useState(false);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -83,27 +87,34 @@ export function RouteMapPage() {
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 18,
-    }).addTo(map);
+    })
+      .on("tileerror", () => setTileError(true))
+      .addTo(map);
 
     const coords: L.LatLngExpression[] = [];
-    for (const stop of MULTI_PICKUP_STOPS) {
+    for (const [index, stop] of MULTI_PICKUP_STOPS.entries()) {
       const pos: L.LatLngExpression = [stop.point.lat, stop.point.lng];
       coords.push(pos);
-      L.circleMarker(pos, {
-        radius: 9,
-        color: stop.kind === "DONOR" ? "#166534" : "#0369a1",
-        fillColor: stop.kind === "DONOR" ? "#22c55e" : "#38bdf8",
-        fillOpacity: 0.9,
-        weight: 2,
+      L.marker(pos, {
+        title: stop.point.label,
+        icon: L.divIcon({
+          className: "stop-pin " + stop.kind,
+          html: String(index + 1),
+          iconSize: [32, 32],
+        }),
       })
-        .bindPopup(`<strong>${stop.point.label}</strong><br/>${stop.detail}`)
+        .bindPopup(`<strong>${index + 1}. {stop.point.label}</strong><br/>${stop.detail}`)
         .addTo(map);
     }
 
     L.polyline(coords, { color: "#15803d", weight: 4, dashArray: "6 6" }).addTo(map);
+    map.fitBounds(L.latLngBounds(coords as L.LatLngTuple[]), { padding: [38, 38] });
+    const resize = new ResizeObserver(() => map.invalidateSize());
+    resize.observe(mapContainerRef.current);
     mapInstanceRef.current = map;
 
     return () => {
+      resize.disconnect();
       map.remove();
       mapInstanceRef.current = null;
     };
@@ -118,68 +129,73 @@ export function RouteMapPage() {
         indexable={false}
       />
 
-      <div className="space-y-6">
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Route className="h-5 w-5 text-brand-800" aria-hidden="true" />
-              <h1 className="text-xl font-bold text-stone-950">
-                Multi-Pickup, Multi-Drop Route (3 Donors → 2 Shelters)
-              </h1>
-            </div>
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-950">
-              ETA Source: Estimated (Haversine fallback when offline)
-            </span>
-          </div>
+      <div className="stack">
+        <div className="page-head">
+          <h1>{locale === "hi" ? "जयपुर मार्ग" : "Jaipur rescue route"}</h1>
+          <p>3 pickups · 2 shelters · Synthetic demo route with estimated travel times</p>
+        </div>
+        <div className="stats">
+          <Stat label="Vegetarian meals" value={175} icon={Utensils} />
+          <Stat label="Distance" value={totalDistanceKm + " km"} icon={Route} tone="info" />
+          <Stat label="Estimated time" value={totalEtaMinutes + " min"} icon={Clock} tone="warning" />
+        </div>
+        <div className="route-split">
+          <Card className="stack">
+            <h2>Route map</h2>
+            {tileError && shouldRenderMap && (
+              <Toast tone="warning">
+                Some map tiles could not load. Follow the numbered stops below.
+              </Toast>
+            )}
+            {!shouldRenderMap ? (
+              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-soft tint-warning p-8 text-center">
+                <WifiOff className="h-8 w-8 color-warning" aria-hidden="true" />
+                <p className="text-sm font-semibold color-warning">
+                  Low-Data Mode is active — OpenStreetMap tiles are paused to save mobile data.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setForceLoadInLowData(true)}
+                  className="min-h-[44px] rounded-xl action-fill px-4 text-xs font-bold text-white"
+                >
+                  Load Map Tiles Anyway
+                </button>
+              </div>
+            ) : (
+              <div
+                ref={mapContainerRef}
+                aria-label="Jaipur pickup and delivery map"
+                role="region"
+                className="h-[340px] w-full rounded-2xl border border-soft z-10 sm:h-[420px]"
+              />
+            )}
+          </Card>
 
-          <p className="text-xs text-stone-600">
-            175 total VEG meals picked up across 3 Jaipur donors and delivered to 2 shelters in one loop (~{totalDistanceKm} km · ~{totalEtaMinutes} min total). Veg &amp; non-veg remain in separate containers.
-          </p>
-
-          {!shouldRenderMap ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-amber-300 bg-amber-50 p-8 text-center">
-              <WifiOff className="h-8 w-8 text-amber-700" aria-hidden="true" />
-              <p className="text-sm font-semibold text-amber-950">
-                Low-Data Mode is active — OpenStreetMap tiles are paused to save mobile data.
-              </p>
-              <button
-                type="button"
-                onClick={() => setForceLoadInLowData(true)}
-                className="min-h-[44px] rounded-xl bg-brand-800 px-4 text-xs font-bold text-white"
-              >
-                Load Map Tiles Anyway
-              </button>
-            </div>
-          ) : (
-            <div
-              ref={mapContainerRef}
-              className="h-[340px] w-full rounded-2xl border border-stone-200 z-10 sm:h-[420px]"
-            />
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-bold text-stone-950">Ordered Route Stops &amp; Leg Estimates</h2>
-          <ol className="mt-3 space-y-2.5 text-xs">
-            {MULTI_PICKUP_STOPS.map((stop) => (
-              <li
-                key={stop.point.label}
-                className="flex items-start gap-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3"
-              >
-                <MapPin
-                  className={`mt-0.5 h-4 w-4 shrink-0 ${
-                    stop.kind === "DONOR" ? "text-brand-800" : "text-sky-700"
-                  }`}
-                  aria-hidden="true"
-                />
-                <div>
-                  <strong className="text-stone-900">{stop.point.label}</strong>
-                  <p className="text-stone-600">{stop.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+          <Card className="stack">
+            <h2>Stops in order</h2>
+            <ol className="journey stops">
+              {MULTI_PICKUP_STOPS.map((stop, index) => (
+                <li key={stop.point.label} className="flex items-start gap-2">
+                  <MapPin
+                    className={`mt-0.5 h-4 w-4 shrink-0 ${
+                      stop.kind === "DONOR" ? "color-success" : "color-info"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <strong>{stop.point.label}</strong>
+                    <p className="subdued">{stop.detail}</p>
+                    {legs[index] && (
+                      <small>
+                        {legs[index].distanceKm} km · ~{legs[index].etaMinutes} min to next stop
+                      </small>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
       </div>
     </>
   );

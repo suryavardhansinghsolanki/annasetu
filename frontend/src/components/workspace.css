@@ -235,3 +235,50 @@
 .workspace .chat-log .paper {
   border-bottom-left-radius: 3px;
 }
+
+.journey {
+  position: relative;
+  margin: 6px 0 0 9px;
+  display: grid;
+  gap: 22px;
+  font-size: 0.89rem;
+}
+.journey:before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 12px;
+  left: 0;
+  border-left: 2px dashed var(--line);
+}
+.journey li {
+  position: relative;
+  padding-left: 24px;
+}
+.journey li:before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fresh);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 2px var(--mint);
+}
+.journey li:first-child:before {
+  background: var(--amber);
+  box-shadow: 0 0 0 2px var(--sand);
+}
+.workspace .journey.stops .flex {
+  flex-wrap: nowrap;
+}
+.journey small {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--link);
+}
+.workspace .card article input.flex-1 {
+  flex: 1 1 165px;
+}

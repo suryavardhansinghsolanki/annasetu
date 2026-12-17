@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import QRCode from "qrcode";
 import { CheckCircle2, FileText, KeyRound, QrCode } from "lucide-react";
+import { Card, EmptyState, Toast, Stepper } from "../components/ui";
+import { SpoilageTimerBadge } from "../components/SpoilageTimerBadge";
 import { SeoHead } from "../components/SeoHead";
 import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
@@ -9,6 +11,7 @@ import { useAnnaSetu } from "../context/AnnaSetuContext";
 export function PassportHandoverPage() {
   const { batchId } = useParams<{ batchId?: string }>();
   const {
+    locale,
     activeRole,
     activeOrgId,
     batches,
@@ -28,13 +31,13 @@ export function PassportHandoverPage() {
     }
     if (activeRole === "receiver") {
       const myBatchIds = new Set(
-        allocations.filter((a) => a.receiverOrgId === activeOrgId).map((a) => a.batchId)
+        allocations.filter((a) => a.receiverOrgId === activeOrgId).map((a) => a.batchId),
       );
       return batches.filter((b) => myBatchIds.has(b.id));
     }
     if (activeRole === "volunteer") {
       const myJobBatchIds = new Set(
-        jobs.filter((j) => j.driverId === activeOrgId).map((j) => j.batchId)
+        jobs.filter((j) => j.driverId === activeOrgId).map((j) => j.batchId),
       );
       return batches.filter((b) => myJobBatchIds.has(b.id));
     }
@@ -52,11 +55,11 @@ export function PassportHandoverPage() {
   const batch = scopedBatches.find((b) => b.id === selectedBatchId) ?? scopedBatches[0];
   const batchJobs = useMemo(
     () => jobs.filter((j) => j.batchId === batch?.id && j.status !== "CANCELLED"),
-    [jobs, batch?.id]
+    [jobs, batch?.id],
   );
   const batchEvents = useMemo(
     () => passportEvents.filter((e) => e.batchId === batch?.id),
-    [passportEvents, batch?.id]
+    [passportEvents, batch?.id],
   );
 
   useEffect(() => {
@@ -106,30 +109,36 @@ export function PassportHandoverPage() {
         indexable={false}
       />
 
-      <div className="space-y-6">
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-brand-800" aria-hidden="true" />
-              <h1 className="text-xl font-bold text-stone-950">
-                Handover Verification &amp; Digital Food Passport
-              </h1>
-            </div>
-            <button
-              type="button"
-              onClick={downloadPassportJson}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-stone-300 bg-stone-50 px-3 text-xs font-bold text-stone-800"
-            >
-              <FileText className="h-4 w-4" aria-hidden="true" />
-              <span>Export Passport JSON</span>
-            </button>
+      <div className="stack">
+        <div className="row page-head">
+          <div>
+            <h1>{locale === "hi" ? "डिजिटल फ़ूड पासपोर्ट" : "Digital Food Passport"}</h1>
+            <p>
+              {locale === "hi"
+                ? "बैच की यात्रा और डिलीवरी की पुष्टि।"
+                : "Trace a batch from the kitchen to the final handover."}
+            </p>
           </div>
+          <button
+            disabled={!batch}
+            type="button"
+            onClick={downloadPassportJson}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-soft tint px-3 text-xs font-bold"
+          >
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            <span>Export Passport JSON</span>
+          </button>
+        </div>
 
+        <Card className="stack">
+          <h2 className="actions">
+            <QrCode size={20} /> Select a batch
+          </h2>
           <select
             aria-label="Select batch passport"
             value={batch?.id ?? ""}
             onChange={(e) => setSelectedBatchId(e.target.value)}
-            className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3 text-sm"
+            className="min-h-[44px] w-full rounded-xl border border-soft paper px-3 text-sm"
           >
             {scopedBatches.length === 0 ? (
               <option value="">No batches in your organisation scope yet</option>
@@ -142,24 +151,70 @@ export function PassportHandoverPage() {
             )}
           </select>
 
-          {handoverFeedback && (
-            <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs font-bold text-sky-950">
-              {handoverFeedback}
-            </p>
+          {batch && (
+            <div className="row">
+              <div>
+                <strong>{batch.foodName}</strong>
+                <p className="muted">
+                  {batch.donorName} · {batch.totalPortions} portions
+                </p>
+              </div>
+              <StatusPill status={batch.status} />
+              <SpoilageTimerBadge
+                category={batch.category}
+                prepAtIso={batch.prepAtIso}
+                declaredUseByIso={batch.declaredUseByIso}
+              />
+            </div>
           )}
-        </section>
+          {batchId && batch?.id !== batchId && (
+            <Toast tone="warning">
+              This batch is unavailable in the local passport. Check the selected batch before handover.
+            </Toast>
+          )}
+          {handoverFeedback && (
+            <Toast
+              tone={
+                /denied|invalid|failed|expired|conflict|blocked/i.test(handoverFeedback)
+                  ? "danger"
+                  : "success"
+              }
+              onClose={() => setHandoverFeedback(null)}
+            >
+              {handoverFeedback}
+            </Toast>
+          )}
+        </Card>
 
-        <section className="space-y-4">
-          <h2 className="text-base font-bold text-stone-950">
-            Active Handover Tokens (Single-Use Pickup OTP &amp; Delivery QR)
-          </h2>
+        <Card className="stack">
+          <h2>Append-Only Digital Food Passport Timeline</h2>
+          {!batchEvents.length && (
+            <EmptyState title="No history yet">Select an assigned batch to see its timeline.</EmptyState>
+          )}
+          <ol className="journey">
+            {batchEvents.map((ev) => (
+              <li key={ev.id}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="color-success">{ev.eventType}</strong>
+                  <span className="subdued">
+                    {new Date(ev.timestampIso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+                  </span>
+                </div>
+                <p className="mt-1">{ev.summary}</p>
+                <p className="text-xs subdued">Actor: {ev.actor}</p>
+              </li>
+            ))}
+          </ol>
+        </Card>
+        <Card className="stack">
+          <h2>Handover verification</h2>
 
           {batchJobs.length === 0 ? (
-            <p className="rounded-2xl border border-stone-200 bg-white p-5 text-xs text-stone-600">
-              No transport jobs created for this batch yet. Run Smart Matching first.
-            </p>
+            <EmptyState title="No handover yet">
+              Pickup codes and delivery QR codes appear when a transport job is assigned.
+            </EmptyState>
           ) : (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               {batchJobs.map((job) => {
                 const alloc = allocations.find((a) => a.id === job.allocationId);
                 const maxQty = alloc?.allocatedPortions ?? 0;
@@ -168,38 +223,43 @@ export function PassportHandoverPage() {
                 return (
                   <article
                     key={job.id}
-                    className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-4 text-xs"
+                    className="rounded-2xl border border-soft paper p-5 shadow-sm space-y-4 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <strong className="text-sm text-stone-900">{alloc?.receiverName}</strong>
-                        <p className="text-stone-600">
+                        <strong className="text-sm">{alloc?.receiverName}</strong>
+                        <p className="subdued">
                           Driver: {job.driverName} · Allocated: {maxQty} portions
                         </p>
                       </div>
                       <StatusPill status={job.status} />
                     </div>
 
-                    {/* Pickup OTP Section */}
-                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 space-y-2">
+                    <Stepper
+                      current={job.deliveryQrUsed ? 2 : job.pickupOtpUsed ? 1 : 0}
+                      steps={["Pickup", "Delivery", "Complete"]}
+                    />
+                    <div className="rounded-xl border border-soft tint p-3 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 font-bold text-stone-900">
-                          <KeyRound className="h-4 w-4 text-brand-800" aria-hidden="true" />
+                        <span className="flex items-center gap-1.5 font-bold">
+                          <KeyRound className="h-4 w-4 color-success" aria-hidden="true" />
                           1. Pickup OTP Verification
                         </span>
-                        <span className="font-mono text-stone-700">
-                          Demo OTP: <strong>{job.pickupOtpDisplay}</strong> ({job.pickupOtpUsed ? "USED" : "UNUSED"})
+                        <span className="font-mono">
+                          Demo OTP: <strong>{job.pickupOtpDisplay}</strong> (
+                          {job.pickupOtpUsed ? "USED" : "UNUSED"})
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <input
                           type="text"
                           value={otpInputs[job.id] ?? ""}
-                          onChange={(e) =>
-                            setOtpInputs((p) => ({ ...p, [job.id]: e.target.value }))
-                          }
+                          onChange={(e) => setOtpInputs((p) => ({ ...p, [job.id]: e.target.value }))}
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          aria-label="Enter 4-digit OTP"
                           placeholder="Enter 4-digit OTP"
-                          className="min-h-[40px] flex-1 rounded-lg border border-stone-300 bg-white px-2.5"
+                          className="min-h-[40px] basis-full rounded-lg border border-soft paper px-2.5"
                         />
                         {job.pickupOtpDisplay && !job.pickupOtpUsed && (
                           <button
@@ -207,7 +267,7 @@ export function PassportHandoverPage() {
                             onClick={() =>
                               setOtpInputs((p) => ({ ...p, [job.id]: job.pickupOtpDisplay ?? "" }))
                             }
-                            className="min-h-[40px] rounded-lg border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700"
+                            className="min-h-[40px] rounded-lg border border-soft paper px-2.5 text-xs font-semibold"
                           >
                             Fill Demo OTP
                           </button>
@@ -218,7 +278,7 @@ export function PassportHandoverPage() {
                             const res = verifyPickupOtp(job.id, otpInputs[job.id] ?? "");
                             setHandoverFeedback(res.message);
                           }}
-                          className="min-h-[40px] rounded-lg bg-brand-800 px-3 font-bold text-white"
+                          className="min-h-[40px] rounded-lg action-fill px-3 font-bold text-white"
                         >
                           Verify Pickup
                         </button>
@@ -226,14 +286,14 @@ export function PassportHandoverPage() {
                     </div>
 
                     {/* Delivery QR Section */}
-                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 space-y-2.5">
+                    <div className="rounded-xl border border-soft tint p-3 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 font-bold text-stone-900">
-                          <CheckCircle2 className="h-4 w-4 text-brand-800" aria-hidden="true" />
+                        <span className="flex items-center gap-1.5 font-bold">
+                          <CheckCircle2 className="h-4 w-4 color-success" aria-hidden="true" />
                           2. Delivery QR &amp; Actual Quantity
                         </span>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[11px] text-stone-700">
+                          <span className="font-mono text-xs">
                             Token: {job.deliveryQrToken} ({job.deliveryQrUsed ? "USED" : "UNUSED"})
                           </span>
                           {!job.deliveryQrUsed && (
@@ -242,7 +302,7 @@ export function PassportHandoverPage() {
                               onClick={() =>
                                 setQrInputs((p) => ({ ...p, [job.id]: job.deliveryQrToken }))
                               }
-                              className="min-h-[30px] rounded-lg border border-stone-300 bg-white px-2 text-[11px] font-semibold text-stone-700"
+                              className="min-h-[30px] rounded-lg border border-soft paper px-2 text-xs font-semibold"
                             >
                               Fill Demo QR
                             </button>
@@ -254,7 +314,8 @@ export function PassportHandoverPage() {
                         <img
                           src={qrDataUrls[job.id]}
                           alt={`Delivery QR for ${job.id}`}
-                          className="h-28 w-28 rounded-lg border border-stone-200 bg-white p-1"
+                          className="mx-auto h-36 w-36 rounded-lg border border-soft p-1"
+                          style={{ background: "white" }}
                         />
                       )}
 
@@ -262,11 +323,10 @@ export function PassportHandoverPage() {
                         <input
                           type="text"
                           value={qrInputs[job.id] ?? ""}
-                          onChange={(e) =>
-                            setQrInputs((p) => ({ ...p, [job.id]: e.target.value }))
-                          }
+                          onChange={(e) => setQrInputs((p) => ({ ...p, [job.id]: e.target.value }))}
+                          aria-label="Paste/Scan QR token"
                           placeholder="Paste/Scan QR token"
-                          className="min-h-[40px] rounded-lg border border-stone-300 bg-white px-2.5"
+                          className="min-h-[40px] rounded-lg border border-soft paper px-2.5"
                         />
                         <input
                           type="number"
@@ -279,8 +339,9 @@ export function PassportHandoverPage() {
                               [job.id]: Number(e.target.value),
                             }))
                           }
+                          aria-label="Actual delivered qty"
                           placeholder="Actual delivered qty"
-                          className="min-h-[40px] rounded-lg border border-stone-300 bg-white px-2.5"
+                          className="min-h-[40px] rounded-lg border border-soft paper px-2.5"
                         />
                       </div>
 
@@ -291,8 +352,9 @@ export function PassportHandoverPage() {
                           onChange={(e) =>
                             setResidualReasons((p) => ({ ...p, [job.id]: e.target.value }))
                           }
+                          aria-label="Partial delivery residual reason (e.g. 10 spilled/rejected)..."
                           placeholder="Partial delivery residual reason (e.g. 10 spilled/rejected)..."
-                          className="min-h-[38px] w-full rounded-lg border border-amber-300 bg-white px-2.5"
+                          className="min-h-[38px] w-full rounded-lg border border-soft paper px-2.5"
                         />
                       )}
 
@@ -303,11 +365,11 @@ export function PassportHandoverPage() {
                             job.id,
                             qrInputs[job.id] ?? "",
                             currentDelivered,
-                            residualReasons[job.id]
+                            residualReasons[job.id],
                           );
                           setHandoverFeedback(res.message);
                         }}
-                        className="min-h-[42px] w-full rounded-lg bg-sky-800 px-3 font-bold text-white hover:bg-sky-900"
+                        className="min-h-[42px] w-full rounded-lg action-fill px-3 font-bold text-white"
                       >
                         Confirm Delivery QR (Single-Use)
                       </button>
@@ -317,27 +379,7 @@ export function PassportHandoverPage() {
               })}
             </div>
           )}
-        </section>
-
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-bold text-stone-950">
-            Append-Only Digital Food Passport Timeline
-          </h2>
-          <ol className="mt-3 space-y-2 text-xs">
-            {batchEvents.map((ev) => (
-              <li key={ev.id} className="rounded-xl border border-stone-200 bg-stone-50 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong className="font-mono text-brand-900">{ev.eventType}</strong>
-                  <span className="text-stone-500">
-                    {new Date(ev.timestampIso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
-                  </span>
-                </div>
-                <p className="mt-1 text-stone-800">{ev.summary}</p>
-                <p className="text-[11px] text-stone-500">Actor: {ev.actor}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        </Card>
       </div>
     </>
   );
