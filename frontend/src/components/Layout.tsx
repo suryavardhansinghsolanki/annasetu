@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   AlertTriangle,
   BarChart3,
@@ -55,6 +55,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
 
+  const {pathname}=useLocation()
+  if(pathname==="/auth") return <>{children}</>
   const visibleNavItems = NAV_ITEMS.filter((item) =>
     canAccessPath(isAuthenticated, activeRole, item.to)
   );

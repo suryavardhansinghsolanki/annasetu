@@ -1,0 +1,94 @@
+.brand {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  font: 650 1.7rem/1.2 var(--display);
+  letter-spacing: -0.05em;
+  color: var(--heading);
+}
+.brand svg {
+  width: 1.55em;
+  height: 1.55em;
+}
+.preferences {
+  display: flex;
+  align-items: center;
+}
+.preferences .btn {
+  color: inherit;
+  white-space: nowrap;
+  padding: 8px 10px;
+  flex-wrap: nowrap;
+}
+.scenery {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.runner {
+  animation: ride 14s ease-in-out infinite alternate;
+}
+.birds {
+  animation: flight 10s ease-in-out infinite alternate;
+}
+@keyframes ride {
+  from {
+    translate: -55px 0;
+  }
+  to {
+    translate: 55px 0;
+  }
+}
+@keyframes flight {
+  to {
+    translate: -24px -12px;
+  }
+}
+.impact-count {
+  display: flex;
+  gap: 28px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.impact-count > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+}
+.impact-count > div + div {
+  border-left: 1px solid currentColor;
+  padding-left: 28px;
+}
+.impact-count dd {
+  font: 550 2rem/1 var(--display);
+  font-variant-numeric: lining-nums;
+}
+.demo-accounts {
+  padding: 20px 0;
+}
+.demo-accounts h2 {
+  font:
+    600 0.8rem/1.5 Inter,
+    Devanagari,
+    sans-serif;
+  color: var(--muted);
+  letter-spacing: normal;
+}
+.demo-accounts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+.demo-accounts button {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.8rem;
+  gap: 4px;
+  min-height: 36px;
+  color: var(--link);
+  font-weight: 550;
+}
+.demo-accounts button:hover {
+  text-decoration: underline;
+}

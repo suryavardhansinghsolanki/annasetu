@@ -1,6 +1,17 @@
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { KeyRound, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
+import {
+  KeyRound,
+  Lock,
+  Mail,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  HandPlatter,
+  Building2,
+  Bike,
+  ShieldCheck,
+} from "lucide-react";
 import { SeoHead } from "../components/SeoHead";
 import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
@@ -14,9 +25,156 @@ import {
   verifyEmailOtp,
   verifyLoginOtp,
 } from "../lib/api";
-import { DEMO_ACCOUNTS, getDefaultHomeForRole } from "../lib/rbac";
+import { getDefaultHomeForRole } from "../lib/rbac";
 import type { UserRole } from "../types/annasetu";
 
+import { Brand, BridgeScene, DemoAccounts, ImpactCount, Preferences } from "../components/Brand";
+import { Button, Input, Toast, Tabs, Card } from "../components/ui";
+import "./auth.css";
+
+function CodeBoxes({
+  value,
+  set,
+  hi,
+  placeholder,
+}: {
+  value: string;
+  set: (s: string) => void;
+  hi: boolean;
+  placeholder: string;
+}) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const put = (index: number, raw: string) => {
+    const digits = raw.replace(/\D/g, "").slice(0, 6);
+    if (!digits && raw) return;
+    const i = digits.length === 6 ? 0 : index;
+    const next = value.padEnd(6, " ").split("");
+    if (!digits) next[i] = " ";
+    else for (let j = 0; j < digits.length && i + j < 6; j++) next[i + j] = digits[j];
+    set(next.join("").trimEnd());
+    refs.current[Math.min(i + digits.length, 5)]?.focus();
+  };
+  return (
+    <fieldset>
+      <legend>{hi ? "6 अंकों का कोड" : "6-digit code"}</legend>
+      <div className="code-boxes">
+        {Array.from({ length: 6 }, (_, i) => (
+          <input
+            key={i}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            aria-label={(hi ? "अंक " : "Digit ") + (i + 1)}
+            placeholder={i === 0 ? placeholder : undefined}
+            autoFocus={!i}
+            inputMode="numeric"
+            autoComplete={i ? "off" : "one-time-code"}
+            required
+            pattern="[0-9]"
+            value={value[i]?.trim() || ""}
+            onFocus={(e) => e.currentTarget.select()}
+            onPaste={(e) => {
+              e.preventDefault();
+              put(i, e.clipboardData.getData("text"));
+            }}
+            onChange={(e) =>
+              put(i, e.target.value.length === 2 ? e.target.value.slice(-1) : e.target.value)
+            }
+            onKeyDown={(e) => {
+              if ((e.key === "Backspace" && !value[i]?.trim()) || e.key === "ArrowLeft")
+                refs.current[i - 1]?.focus();
+              if (e.key === "ArrowRight") refs.current[i + 1]?.focus();
+            }}
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+function Password({
+  value,
+  set,
+  hi,
+  fresh = false,
+}: {
+  value: string;
+  set: (v: string) => void;
+  hi: boolean;
+  fresh?: boolean;
+}) {
+  const [visible, show] = useState(false);
+  const strength =
+    value.length < 8
+      ? 1
+      : 2 +
+        Number(/[A-Z]/.test(value) && /[a-z]/.test(value)) +
+        Number(/\d/.test(value) && /[^a-zA-Z0-9]/.test(value));
+  return (
+    <div>
+      <Input
+        icon={Lock}
+        label={
+          hi
+            ? fresh
+              ? "पासवर्ड (कम से कम 8 अक्षर) *"
+              : "पासवर्ड *"
+            : fresh
+              ? "Password (min 8 chars) *"
+              : "Password *"
+        }
+        required
+        minLength={fresh ? 8 : undefined}
+        type={visible ? "text" : "password"}
+        placeholder={hi ? "अपना पासवर्ड दर्ज करें" : "Enter your password"}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+        autoComplete={fresh ? "new-password" : "current-password"}
+        suffix={
+          <Button
+            variant="ghost"
+            aria-label={
+              hi ? (visible ? "पासवर्ड छिपाएँ" : "पासवर्ड देखें") : visible ? "Hide password" : "Show password"
+            }
+            onClick={() => show(!visible)}
+          >
+            {visible ? <EyeOff /> : <Eye />}
+          </Button>
+        }
+      />
+      {fresh && value && (
+        <div className="strength" role="status">
+          <meter
+            min={0}
+            max={4}
+            low={2}
+            high={3}
+            optimum={4}
+            value={strength}
+            aria-label="Password strength"
+          />
+          {
+            (hi
+              ? ["", "बहुत छोटा", "सामान्य", "अच्छा", "मज़बूत"]
+              : ["", "Too short", "Fair", "Good", "Strong"])[strength]
+          }
+        </div>
+      )}
+    </div>
+  );
+}
+const roles = [
+  ["donor", HandPlatter, "Donor", "दानदाता", "Share surplus meals", "अतिरिक्त भोजन दें"],
+  ["receiver", Building2, "Receiver", "प्राप्तकर्ता", "Request meals", "भोजन माँगें"],
+  ["volunteer", Bike, "Volunteer", "स्वयंसेवक", "Deliver food", "भोजन पहुँचाएँ"],
+  [
+    "safety_reviewer",
+    ShieldCheck,
+    "Safety Reviewer",
+    "सुरक्षा समीक्षक",
+    "Review food safety",
+    "सुरक्षा की समीक्षा करें",
+  ],
+] as const;
 type AuthTab = "login" | "signup" | "forgot";
 
 export function AuthOnboardingPage() {
@@ -27,9 +185,9 @@ export function AuthOnboardingPage() {
     currentUserName,
     approvalStatus,
     emailVerified,
-    demoEnabled,
+    locale,
     applyAuthUser,
-    loginAsDemoRole,
+
     logout,
   } = useAnnaSetu();
   const navigate = useNavigate();
@@ -100,6 +258,8 @@ export function AuthOnboardingPage() {
     try {
       const res = await requestLoginOtp(loginEmail);
       setLoginOtpSent(true);
+      setSeconds(60);
+      setLoginOtpCode("");
       setLoginMockOtp(res.mock_otp_preview ?? null);
       setAuthMsg(res.message);
     } catch (err) {
@@ -136,8 +296,7 @@ export function AuthOnboardingPage() {
         password: signupPassword,
         role: signupRole,
         phone: phone || undefined,
-        organisation_name:
-          signupRole === "donor" || signupRole === "receiver" ? orgName : undefined,
+        organisation_name: signupRole === "donor" || signupRole === "receiver" ? orgName : undefined,
         address: signupRole === "donor" || signupRole === "receiver" ? orgAddress : undefined,
         license_ref: licenseRef || undefined,
         vehicle_type: signupRole === "volunteer" ? vehicleType : undefined,
@@ -178,6 +337,8 @@ export function AuthOnboardingPage() {
     try {
       const res = await forgotPasswordRequest(forgotEmail);
       setResetOtpSent(true);
+      setSeconds(60);
+      setResetOtp("");
       setResetMockOtp(res.mock_otp_preview ?? null);
       setAuthMsg(res.message);
     } catch (err) {
@@ -206,546 +367,365 @@ export function AuthOnboardingPage() {
     }
   };
 
+  const hi = locale === "hi";
+  const t = (en: string, hindi: string) => (hi ? hindi : en);
+  const [seconds, setSeconds] = useState(0),
+    [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = setTimeout(() => setSeconds((v) => v - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [seconds]);
+  const login = tab === "login",
+    signup = tab === "signup",
+    forgot = tab === "forgot",
+    otp = login && loginMethod === "otp";
+  const verifying = signup && !!pendingVerifyEmail;
+  const checkCode = verifying || (otp && loginOtpSent) || (forgot && resetOtpSent);
+  const email = login ? loginEmail : forgot ? forgotEmail : pendingVerifyEmail || signupEmail;
+  const setEmail = login ? setLoginEmail : forgot ? setForgotEmail : setSignupEmail;
+  const preview = verifying ? verifyMockPreview : forgot ? resetMockOtp : loginMockOtp;
+  const send = forgot ? handleForgotPassword : handleRequestLoginOtp;
+  const change = (v: AuthTab) => {
+    setTab(v);
+    setAuthError(null);
+    setAuthMsg(null);
+    setInvalid(false);
+    setLoginOtpSent(false);
+    setResetOtpSent(false);
+    setLoginMethod("password");
+    setPendingVerifyEmail(null);
+    setVerifyCode("");
+    setVerifyMockPreview(null);
+  };
+  const title = isAuthenticated
+    ? t("Your account", "आपका खाता")
+    : checkCode
+      ? t("Check your inbox", "अपना इनबॉक्स देखें")
+      : forgot
+        ? t("Reset password", "पासवर्ड बदलें")
+        : signup
+          ? t("Join AnnaSetu", "अन्नसेतु से जुड़ें")
+          : otp
+            ? t("Login with OTP", "ओटीपी से लॉगिन करें")
+            : t("Welcome back", "फिर से स्वागत है");
+  const button = verifying
+    ? t("Confirm Email Code", "ईमेल कोड की पुष्टि करें")
+    : signup
+      ? t("Create account", "खाता बनाएँ")
+      : checkCode
+        ? forgot
+          ? t("Reset password", "पासवर्ड बदलें")
+          : t("Verify & log in", "पुष्टि करें और लॉगिन करें")
+        : forgot || otp
+          ? t("Send 6-digit OTP", "6 अंकों का ओटीपी भेजें")
+          : t("Log in", "लॉगिन करें");
   return (
-    <>
+    <main className="auth">
       <SeoHead
-        title="Sign In & Role Registration — AnnaSetu"
-        description="Sign in via password or email OTP and register Donor, Receiver, Volunteer, or Safety Reviewer accounts."
+        title="Login & Sign up — AnnaSetu"
+        description="Join the AnnaSetu food rescue network."
         path="/auth"
         indexable={false}
       />
-
-      <div className="space-y-6">
-        {isAuthenticated && (
-          <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-5 w-5 text-brand-800" aria-hidden="true" />
-                  <h2 className="text-base font-bold text-stone-950">
-                    Signed in as {currentUserName} ({activeRole})
-                  </h2>
+      <aside className="auth-story">
+        <Brand />
+        <div className="story-copy">
+          <p className="display">
+            {t("Good food,", "अच्छा भोजन,")}
+            <br />
+            <em>{t("shared with care.", "सबके लिए।")}</em>
+          </p>
+          <p>
+            {t(
+              "Connecting surplus meals with people who need them, one delivery at a time.",
+              "हर अतिरिक्त थाली को ज़रूरतमंदों तक पहुँचाने का सेतु।",
+            )}
+          </p>
+          <ImpactCount />
+          <small>{t("Jaipur pilot · Synthetic demo data", "जयपुर पायलट · उदाहरण के आँकड़े")}</small>
+        </div>
+        <BridgeScene />
+      </aside>
+      <div className="auth-area">
+        <div className="auth-tools">
+          <Preferences />
+        </div>
+        <div className="auth-content">
+          <Card className="auth-card">
+            {!isAuthenticated && !forgot && !checkCode && (
+              <Tabs<AuthTab>
+                label="Account"
+                options={[
+                  ["login", t("Login", "लॉगिन")],
+                  ["signup", t("Sign up", "साइन अप")],
+                ]}
+                value={tab}
+                onChange={change}
+                disabled={submitting}
+              />
+            )}
+            <div>
+              <h1>{title}</h1>
+              <p className="muted">
+                {isAuthenticated
+                  ? currentUserName
+                  : checkCode
+                    ? t("Enter the code sent to ", "यहाँ भेजा कोड दर्ज करें ") + email
+                    : forgot || otp
+                      ? t("We'll send a one-time code to your email.", "आपके ईमेल पर एक कोड भेजा जाएगा।")
+                      : signup
+                        ? t("Choose how you’d like to help.", "अपनी भूमिका चुनें।")
+                        : t("Log in to your AnnaSetu account.", "अपने अन्नसेतु खाते में लॉगिन करें।")}
+              </p>
+            </div>
+            {authError && <Toast tone="danger">{authError}</Toast>}
+            {authMsg && !checkCode && <Toast>{authMsg}</Toast>}
+            {isAuthenticated ? (
+              <>
+                <p>
+                  {currentUserEmail} · {activeRole.replace("_", " ")} ·{" "}
+                  {emailVerified ? t("Verified", "सत्यापित") : t("Unverified", "असत्यापित")}
+                </p>
+                <div>
                   <StatusPill status={approvalStatus} />
                 </div>
-                <p className="text-xs text-stone-700">
-                  Email: <strong>{currentUserEmail}</strong> · Verified:{" "}
-                  <strong>{emailVerified ? "Yes" : "No"}</strong> · Role enforced by server
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigate(getDefaultHomeForRole(activeRole))}
-                  className="min-h-[42px] rounded-xl bg-brand-800 px-4 text-xs font-bold text-white"
+                <Button onClick={() => navigate(getDefaultHomeForRole(activeRole))}>
+                  {t("Open dashboard", "डैशबोर्ड देखें")}
+                  <ArrowRight />
+                </Button>
+                <Button variant="secondary" onClick={() => void logout()}>
+                  {t("Sign out", "लॉग आउट")}
+                </Button>
+              </>
+            ) : (
+              <>
+                <form
+                  className="auth-fields"
+                  onSubmit={
+                    verifying
+                      ? handleVerifyEmail
+                      : signup
+                        ? handleSignup
+                        : forgot
+                          ? resetOtpSent
+                            ? handleResetPassword
+                            : handleForgotPassword
+                          : otp
+                            ? loginOtpSent
+                              ? handleVerifyLoginOtp
+                              : handleRequestLoginOtp
+                            : handlePasswordLogin
+                  }
                 >
-                  Open My Portal →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void logout();
-                  }}
-                  className="min-h-[42px] rounded-xl border border-stone-300 bg-white px-4 text-xs font-bold text-stone-800"
-                >
-                  Sign Out
-                </button>
-              </div>
-            </div>
-          </section>
-        )}
-
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-3">
-            <div>
-              <h1 className="text-xl font-bold text-stone-950">
-                AnnaSetu Account Access &amp; Onboarding
-              </h1>
-              <p className="text-xs text-stone-600">
-                Role permissions and approvals are enforced strictly by the server. Admin accounts cannot self-register.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              {(
-                [
-                  { id: "login", label: "Sign In" },
-                  { id: "signup", label: "Sign Up" },
-                  { id: "forgot", label: "Reset Password" },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setTab(item.id);
-                    setAuthError(null);
-                    setAuthMsg(null);
-                  }}
-                  className={`min-h-[40px] rounded-xl px-3.5 text-xs font-bold transition ${
-                    tab === item.id
-                      ? "bg-brand-800 text-white"
-                      : "border border-stone-300 bg-stone-50 text-stone-700 hover:bg-stone-100"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {authError && (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-900">
-              {authError}
-            </div>
-          )}
-          {authMsg && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-950">
-              {authMsg}
-            </div>
-          )}
-
-          {tab === "login" && (
-            <div className="space-y-4">
-              <div className="inline-flex rounded-xl border border-stone-200 bg-stone-50 p-1 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setLoginMethod("password")}
-                  className={`rounded-lg px-3 py-1.5 ${
-                    loginMethod === "password" ? "bg-white text-brand-900 shadow-sm" : "text-stone-600"
-                  }`}
-                >
-                  <Lock className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
-                  Email + Password
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLoginMethod("otp")}
-                  className={`rounded-lg px-3 py-1.5 ${
-                    loginMethod === "otp" ? "bg-white text-brand-900 shadow-sm" : "text-stone-600"
-                  }`}
-                >
-                  <KeyRound className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
-                  6-Digit Email OTP
-                </button>
-              </div>
-
-              {loginMethod === "password" ? (
-                <form onSubmit={(e) => void handlePasswordLogin(e)} className="max-w-md space-y-3">
-                  <div>
-                    <label htmlFor="login-email" className="block text-xs font-semibold text-stone-700">
-                      Email *
-                    </label>
-                    <input
-                      id="login-email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      value={loginEmail}
-                      onChange={(e) => setLoginEmail(e.target.value)}
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="login-password" className="block text-xs font-semibold text-stone-700">
-                      Password *
-                    </label>
-                    <input
-                      id="login-password"
-                      type="password"
-                      autoComplete="current-password"
-                      required
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="min-h-[44px] w-full rounded-xl bg-brand-800 px-4 text-sm font-bold text-white hover:bg-brand-900 disabled:opacity-60"
-                  >
-                    Sign In with Password
-                  </button>
-                </form>
-              ) : (
-                <div className="max-w-md space-y-4">
-                  <form onSubmit={(e) => void handleRequestLoginOtp(e)} className="space-y-3">
-                    <div>
-                      <label htmlFor="otp-email" className="block text-xs font-semibold text-stone-700">
-                        Registered Email *
-                      </label>
-                      <input
-                        id="otp-email"
-                        type="email"
-                        required
-                        value={loginEmail}
-                        onChange={(e) => setLoginEmail(e.target.value)}
-                        className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="min-h-[44px] w-full rounded-xl bg-brand-800 px-4 text-sm font-bold text-white hover:bg-brand-900"
-                    >
-                      Send 6-Digit Login OTP (Valid 5 min)
-                    </button>
-                  </form>
-
-                  {loginOtpSent && (
-                    <form onSubmit={(e) => void handleVerifyLoginOtp(e)} className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
-                      {loginMockOtp && (
-                        <p className="text-xs font-semibold text-amber-950">
-                          [LOCAL MOCK OTP]: <code className="text-base">{loginMockOtp}</code>
-                        </p>
+                  {checkCode ? (
+                    <>
+                      {preview && (
+                        <Toast tone="warning">
+                          <span>
+                            {verifying
+                              ? "[LOCAL MOCK VERIFICATION OTP]:"
+                              : forgot
+                                ? "[LOCAL MOCK RESET OTP]:"
+                                : "[LOCAL MOCK OTP]:"}
+                          </span>{" "}
+                          <code>{preview}</code>
+                        </Toast>
                       )}
-                      <input
-                        type="text"
-                        required
-                        value={loginOtpCode}
-                        onChange={(e) => setLoginOtpCode(e.target.value)}
-                        placeholder="Enter 6-digit OTP"
-                        className="min-h-[44px] w-full rounded-xl border border-amber-300 bg-white px-3 text-sm"
+                      <CodeBoxes
+                        hi={hi}
+                        value={verifying ? verifyCode : forgot ? resetOtp : loginOtpCode}
+                        set={verifying ? setVerifyCode : forgot ? setResetOtp : setLoginOtpCode}
+                        placeholder={
+                          verifying ? "Enter 6-digit email verification code" : "Enter 6-digit OTP"
+                        }
                       />
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="min-h-[44px] w-full rounded-xl bg-amber-800 px-4 text-sm font-bold text-white"
-                      >
-                        Verify OTP &amp; Sign In
-                      </button>
-                    </form>
+                      {forgot && <Password hi={hi} value={newPassword} set={setNewPassword} fresh />}
+                      {!verifying && (
+                        <button
+                          className="text-link"
+                          type="button"
+                          disabled={seconds > 0 || submitting}
+                          onClick={send}
+                        >
+                          {t("Resend code", "फिर भेजें")}
+                          {seconds > 0 && " (" + seconds + "s)"}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {signup && (
+                        <>
+                          <div className="role-grid">
+                            {roles.map(([role, Icon, en, hindi, desc, descHi]) => (
+                              <button
+                                type="button"
+                                key={role}
+                                aria-label={t(en, hindi)}
+                                aria-pressed={role === signupRole}
+                                onClick={() => setSignupRole(role)}
+                              >
+                                <Icon aria-hidden size={21} />
+                                <strong>{t(en, hindi)}</strong>
+                                <small>{t(desc, descHi)}</small>
+                              </button>
+                            ))}
+                          </div>
+                          <Input
+                            label={t("Full Name *", "पूरा नाम *")}
+                            value={fullName}
+                            autoComplete="name"
+                            required
+                            onChange={(e) => setFullName(e.target.value)}
+                          />
+                        </>
+                      )}
+                      <Input
+                        label={t("Email *", "ईमेल *")}
+                        icon={Mail}
+                        required
+                        type="email"
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        value={email}
+                        onBlur={(e) => setInvalid(!e.target.validity.valid)}
+                        onInvalid={() => setInvalid(true)}
+                        onChange={(e) => {
+                          setInvalid(false);
+                          setEmail(e.target.value);
+                        }}
+                        error={
+                          invalid ? t("Enter a valid email address.", "सही ईमेल दर्ज करें।") : undefined
+                        }
+                      />
+                      {!forgot && !otp && (
+                        <Password
+                          hi={hi}
+                          fresh={signup}
+                          value={signup ? signupPassword : loginPassword}
+                          set={signup ? setSignupPassword : setLoginPassword}
+                        />
+                      )}
+                      {signup && (
+                        <>
+                          <Input
+                            label={t("Phone (optional)", "फ़ोन (वैकल्पिक)")}
+                            type="tel"
+                            autoComplete="tel"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                          />
+                          {(signupRole === "donor" || signupRole === "receiver") && (
+                            <>
+                              <Input
+                                label={t("Organisation name *", "संस्था का नाम *")}
+                                required
+                                value={orgName}
+                                onChange={(e) => setOrgName(e.target.value)}
+                              />
+                              <Input
+                                label={t("Address *", "पता *")}
+                                required
+                                value={orgAddress}
+                                onChange={(e) => setOrgAddress(e.target.value)}
+                              />
+                            </>
+                          )}
+                          {signupRole === "volunteer" && (
+                            <div className="role-grid">
+                              <Input
+                                label={t("Vehicle type", "वाहन")}
+                                value={vehicleType}
+                                onChange={(e) => setVehicleType(e.target.value)}
+                              />
+                              <Input
+                                label={t("Service area", "सेवा क्षेत्र")}
+                                value={serviceArea}
+                                onChange={(e) => setServiceArea(e.target.value)}
+                              />
+                            </div>
+                          )}
+                          <Input
+                            label={
+                              signupRole === "safety_reviewer"
+                                ? t("Food safety qualification / reference", "खाद्य सुरक्षा योग्यता")
+                                : t(
+                                    "FSSAI / NGO / ID reference (optional)",
+                                    "FSSAI / एनजीओ / आईडी (वैकल्पिक)",
+                                  )
+                            }
+                            value={licenseRef}
+                            onChange={(e) => setLicenseRef(e.target.value)}
+                          />
+                          {signupRole !== "donor" && (
+                            <small>
+                              {t(
+                                "Your account needs admin approval after email verification.",
+                                "ईमेल सत्यापन के बाद एडमिन की मंज़ूरी आवश्यक है।",
+                              )}
+                            </small>
+                          )}
+                        </>
+                      )}
+                      {login && !otp && (
+                        <button
+                          type="button"
+                          className="text-link forgot"
+                          onClick={() => {
+                            change("forgot");
+                            setForgotEmail(loginEmail);
+                          }}
+                        >
+                          {t("Forgot password?", "पासवर्ड भूल गए?")}
+                        </button>
+                      )}
+                    </>
                   )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {tab === "signup" && !pendingVerifyEmail && (
-            <form onSubmit={(e) => void handleSignup(e)} className="max-w-xl space-y-4">
-              <div>
-                <span className="block text-xs font-semibold text-stone-700">Select Your Role *</span>
-                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {(
-                    [
-                      { id: "donor", label: "Donor" },
-                      { id: "receiver", label: "Receiver / NGO" },
-                      { id: "volunteer", label: "Volunteer" },
-                      { id: "safety_reviewer", label: "Safety Reviewer" },
-                    ] as const
-                  ).map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setSignupRole(r.id)}
-                      className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold ${
-                        signupRole === r.id
-                          ? "border-brand-800 bg-brand-50 text-brand-950"
-                          : "border-stone-300 bg-white text-stone-700"
-                      }`}
-                    >
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
-                {signupRole !== "donor" && (
-                  <p className="mt-1.5 text-[11px] text-amber-800">
-                    Note: Receiver, Volunteer, and Safety Reviewer accounts require Admin approval after email verification.
-                  </p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="su-name" className="block text-xs font-semibold text-stone-700">
-                    Full Name *
-                  </label>
-                  <input
-                    id="su-name"
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="su-email" className="block text-xs font-semibold text-stone-700">
-                    Email *
-                  </label>
-                  <input
-                    id="su-email"
-                    type="email"
-                    required
-                    value={signupEmail}
-                    onChange={(e) => setSignupEmail(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="su-pw" className="block text-xs font-semibold text-stone-700">
-                    Password (min 8 chars) *
-                  </label>
-                  <input
-                    id="su-pw"
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={8}
-                    value={signupPassword}
-                    onChange={(e) => setSignupPassword(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="su-phone" className="block text-xs font-semibold text-stone-700">
-                    Mobile Phone (optional)
-                  </label>
-                  <input
-                    id="su-phone"
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91..."
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                  />
-                </div>
-              </div>
-
-              {(signupRole === "donor" || signupRole === "receiver") && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="su-org" className="block text-xs font-semibold text-stone-700">
-                      Organisation / Kitchen Name *
-                    </label>
-                    <input
-                      id="su-org"
-                      type="text"
-                      required
-                      value={orgName}
-                      onChange={(e) => setOrgName(e.target.value)}
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="su-addr" className="block text-xs font-semibold text-stone-700">
-                      City / Zone Address *
-                    </label>
-                    <input
-                      id="su-addr"
-                      type="text"
-                      required
-                      value={orgAddress}
-                      onChange={(e) => setOrgAddress(e.target.value)}
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {signupRole === "volunteer" && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="su-veh" className="block text-xs font-semibold text-stone-700">
-                      Vehicle Type
-                    </label>
-                    <input
-                      id="su-veh"
-                      type="text"
-                      value={vehicleType}
-                      onChange={(e) => setVehicleType(e.target.value)}
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="su-area" className="block text-xs font-semibold text-stone-700">
-                      Service Area
-                    </label>
-                    <input
-                      id="su-area"
-                      type="text"
-                      value={serviceArea}
-                      onChange={(e) => setServiceArea(e.target.value)}
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="su-lic" className="block text-xs font-semibold text-stone-700">
-                  {signupRole === "safety_reviewer"
-                    ? "Food Safety Qualification / Ref"
-                    : "FSSAI / NGO / ID Reference (optional)"}
-                </label>
-                <input
-                  id="su-lic"
-                  type="text"
-                  value={licenseRef}
-                  onChange={(e) => setLicenseRef(e.target.value)}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand-800 px-4 text-sm font-bold text-white hover:bg-brand-900"
-              >
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                Create {signupRole} Account &amp; Verify Email
-              </button>
-            </form>
-          )}
-
-          {tab === "signup" && pendingVerifyEmail && (
-            <form onSubmit={(e) => void handleVerifyEmail(e)} className="max-w-md space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
-              <h2 className="text-sm font-bold text-amber-950">
-                Verify Email: {pendingVerifyEmail}
-              </h2>
-              {verifyMockPreview && (
-                <p className="text-xs font-semibold text-amber-900">
-                  [LOCAL MOCK VERIFICATION OTP]: <code className="text-base">{verifyMockPreview}</code>
-                </p>
-              )}
-              <input
-                type="text"
-                required
-                value={verifyCode}
-                onChange={(e) => setVerifyCode(e.target.value)}
-                placeholder="Enter 6-digit email verification code"
-                className="min-h-[44px] w-full rounded-xl border border-amber-300 bg-white px-3 text-sm"
-              />
-              <button
-                type="submit"
-                disabled={submitting}
-                className="min-h-[44px] w-full rounded-xl bg-amber-800 px-4 text-sm font-bold text-white"
-              >
-                Confirm Email Code
-              </button>
-            </form>
-          )}
-
-          {tab === "forgot" && (
-            <div className="max-w-md space-y-4">
-              <form onSubmit={(e) => void handleForgotPassword(e)} className="space-y-3">
-                <div>
-                  <label htmlFor="fg-email" className="block text-xs font-semibold text-stone-700">
-                    Registered Email *
-                  </label>
-                  <input
-                    id="fg-email"
-                    type="email"
-                    required
-                    value={forgotEmail}
-                    onChange={(e) => setForgotEmail(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="min-h-[44px] w-full rounded-xl bg-brand-800 px-4 text-sm font-bold text-white"
-                >
-                  Send Password Reset OTP
-                </button>
-              </form>
-
-              {resetOtpSent && (
-                <form onSubmit={(e) => void handleResetPassword(e)} className="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-4">
-                  {resetMockOtp && (
-                    <p className="text-xs font-semibold text-amber-900">
-                      [LOCAL MOCK RESET OTP]: <code>{resetMockOtp}</code>
-                    </p>
-                  )}
-                  <input
-                    type="text"
-                    required
-                    value={resetOtp}
-                    onChange={(e) => setResetOtp(e.target.value)}
-                    placeholder="6-digit reset OTP"
-                    className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3 text-sm"
-                  />
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="New password (min 8 chars)"
-                    className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3 text-sm"
-                  />
-                  <button
+                  <Button
+                    busy={submitting}
                     type="submit"
-                    disabled={submitting}
-                    className="min-h-[44px] w-full rounded-xl bg-brand-800 px-4 text-sm font-bold text-white"
+                    aria-label={
+                      hi
+                        ? undefined
+                        : login && !otp
+                          ? "Sign In with Password"
+                          : signup && !verifying
+                            ? "Create " + signupRole + " Account & Verify Email"
+                            : undefined
+                    }
                   >
-                    Reset Password
-                  </button>
+                    {button}
+                    <ArrowRight aria-hidden />
+                  </Button>
                 </form>
-              )}
-            </div>
-          )}
-        </section>
-
-        {demoEnabled && (
-          <section className="rounded-2xl border border-amber-300 bg-amber-50/40 p-5 shadow-sm space-y-4">
-            <div>
-              <h2 className="text-lg font-bold text-stone-950">
-                Local-Only Demo Accounts (Disabled in Production)
-              </h2>
-              <p className="text-xs text-stone-600">
-                Quick sign-in against the local server for each of the 5 roles ([LOCAL DEMO ONLY]). Automatically hidden and disabled when running in production.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {DEMO_ACCOUNTS.map((acc) => {
-                const isActive = isAuthenticated && activeRole === acc.role;
-                return (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    onClick={() => {
-                      void (async () => {
-                        const u = await loginAsDemoRole(acc.role);
-                        if (u) navigate(getDefaultHomeForRole(u.role));
-                      })();
-                    }}
-                    className={`flex flex-col justify-between rounded-xl border p-4 text-left transition ${
-                      isActive
-                        ? "border-brand-800 bg-brand-50 ring-2 ring-brand-700/20"
-                        : "border-stone-200 bg-white hover:border-brand-700"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 text-sm font-bold text-stone-950">
-                          <LogIn className="h-4 w-4 text-brand-800" aria-hidden="true" />
-                          {acc.label}
-                        </span>
-                        {isActive && (
-                          <span className="rounded-full bg-brand-800 px-2 py-0.5 text-[10px] font-bold text-white">
-                            ACTIVE
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-[11px] font-mono text-stone-500">{acc.email}</p>
-                      <p className="mt-2 text-xs leading-relaxed text-stone-700">{acc.summary}</p>
-                    </div>
-                    <span className="mt-3 text-xs font-bold text-brand-800">
-                      Sign in as {acc.role} →
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
+                {login && !otp ? (
+                  <>
+                    <div className="divider">{t("or", "या")}</div>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        change("login");
+                        setLoginMethod("otp");
+                      }}
+                    >
+                      <KeyRound />
+                      {t("Login with 6-digit OTP", "6 अंकों के ओटीपी से लॉगिन")}
+                    </Button>
+                  </>
+                ) : (
+                  (!signup || verifying) && (
+                    <Button variant="ghost" disabled={submitting} onClick={() => change("login")}>
+                      {t("Back to login", "लॉगिन पर वापस जाएँ")}
+                    </Button>
+                  )
+                )}
+              </>
+            )}
+          </Card>
+          {login && !otp && !isAuthenticated && <DemoAccounts />}
+        </div>
       </div>
-    </>
+    </main>
   );
 }

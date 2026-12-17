@@ -25,7 +25,7 @@ export function SpoilageTimerBadge({
 
   const snap = computeSpoilageWindow(prepAtIso, declaredUseByIso, category, rules, nowMs);
 
-  const styleMap = {GREEN:"success",AMBER:"warning",RED:"danger",EXPIRED:"danger"} as const;
+  const styleMap = { GREEN: "success", AMBER: "warning", RED: "danger", EXPIRED: "danger" } as const;
 
   const labelMap = {
     GREEN: ">50% window left",
@@ -48,4 +48,3 @@ export function SpoilageTimerBadge({
     </div>
   );
 }
-

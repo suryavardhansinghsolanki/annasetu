@@ -1,0 +1,217 @@
+.auth {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr 1.04fr;
+}
+.auth-story {
+  --birds: #e8d7a0;
+  --sky: #134532;
+  --horizon: #b8a354;
+  --logo-cut: #104630;
+  background:
+    radial-gradient(ellipse at 100% 85%, #396947, transparent 68%),
+    linear-gradient(150deg, #0a3828, #145333);
+  color: #fff9e7;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  min-height: 660px;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(32px, 4.5vw, 74px) 0 0;
+  overflow: hidden;
+}
+.auth-story .brand,
+.story-copy {
+  margin: 0 8.5%;
+  color: inherit;
+  position: relative;
+  z-index: 1;
+}
+.story-copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-top: 28px;
+}
+.story-copy .display {
+  color: inherit;
+  font-size: clamp(40px, min(4.4vw, 7vh), 86px);
+  letter-spacing: -0.05em;
+  line-height: 1.08;
+}
+.story-copy em {
+  font-weight: 500;
+  color: #ffcf78;
+}
+.story-copy > p:nth-child(2) {
+  max-width: 410px;
+  font-size: clamp(16px, 1.28vw, 21px);
+  color: #e2ebdc;
+  margin: 20px 0 clamp(20px, 4vh, 42px);
+}
+.story-copy small {
+  margin-top: 10px;
+  color: #d0e2d0;
+  font-size: 0.75rem;
+}
+.auth-story .scenery {
+  margin-top: -4%;
+  align-self: center;
+  max-height: 49vh;
+  min-height: 0;
+  flex-shrink: 1;
+}
+.auth-area {
+  position: relative;
+  padding: 80px 28px 28px;
+  align-content: center;
+}
+.auth-content {
+  width: min(100%, 480px);
+  margin: auto;
+}
+.auth-tools {
+  position: absolute;
+  right: 5%;
+  top: 20px;
+}
+.auth-card,
+.auth-fields {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.auth-card {
+  padding: clamp(24px, 3vw, 40px);
+  box-shadow:
+    0 2px 5px #23442904,
+    0 18px 60px #3930140a;
+  border-radius: 20px;
+}
+.auth-card h1 {
+  font-size: clamp(1.9rem, 2.5vw, 2.45rem);
+  margin: 5px 0 8px;
+}
+.auth-card .forgot {
+  justify-self: end;
+  margin-top: -10px;
+}
+.auth-card .btn:not(.ghost),
+.auth-card .control input {
+  min-height: 50px;
+}
+.auth-card .btn {
+  font-size: 0.95rem;
+}
+.divider {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.divider:before,
+.divider:after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.role-grid button {
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  font-size: 0.86rem;
+}
+.role-grid button svg {
+  color: var(--link);
+}
+.role-grid small {
+  font-size: 0.77rem;
+}
+.role-grid [aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--link);
+  box-shadow: inset 0 0 0 1px var(--link);
+}
+.code-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.code-boxes input {
+  font-size: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  min-width: 0;
+  border-radius: 10px;
+  height: 54px;
+  text-align: center;
+}
+.code-boxes input::placeholder {
+  color: transparent;
+}
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+  margin-top: 6px;
+}
+.strength meter {
+  flex: 1;
+}
+@media (max-width: 900px) {
+  .auth {
+    display: block;
+  }
+  .auth-story {
+    position: relative;
+    min-height: 0;
+    height: auto;
+    display: block;
+    padding: 20px;
+    background: var(--canvas);
+    color: var(--heading);
+    --logo-cut: var(--canvas);
+  }
+  .auth-story .brand {
+    margin: 0;
+    font-size: 1.45rem;
+  }
+  .auth-story .scenery,
+  .story-copy {
+    display: none;
+  }
+  .auth-area {
+    padding: 12px 16px;
+    position: static;
+  }
+  .auth-tools {
+    top: 16px;
+    right: 14px;
+    z-index: 2;
+  }
+  .auth-card {
+    padding: 22px 18px;
+    gap: 16px;
+  }
+  .role-grid button {
+    padding: 12px 9px;
+  }
+  .auth-fields {
+    gap: 16px;
+  }
+}
