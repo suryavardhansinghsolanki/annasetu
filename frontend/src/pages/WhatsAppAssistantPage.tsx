@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, MessageCircle, Send } from "lucide-react";
+import { Card, Toast } from "../components/ui";
 import { SeoHead } from "../components/SeoHead";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 import { parseWhatsAppMessage } from "../lib/engines";
@@ -13,7 +14,7 @@ const SAMPLE_MESSAGES = [
 ];
 
 export function WhatsAppAssistantPage() {
-  const { organisations, createDonationBatch } = useAnnaSetu();
+  const { locale, organisations, createDonationBatch } = useAnnaSetu();
   const [messages, setMessages] = useState<WhatsAppChatMessage[]>([
     {
       id: "wa-init",
@@ -23,9 +24,7 @@ export function WhatsAppAssistantPage() {
     },
   ]);
   const [inputText, setInputText] = useState("");
-  const [draft, setDraft] = useState<WhatsAppParsedDraft>(() =>
-    parseWhatsAppMessage("")
-  );
+  const [draft, setDraft] = useState<WhatsAppParsedDraft>(() => parseWhatsAppMessage(""));
   const [createdBatchMsg, setCreatedBatchMsg] = useState<string | null>(null);
 
   const sendMessage = (textToSend: string) => {
@@ -82,12 +81,13 @@ export function WhatsAppAssistantPage() {
       alreadyServedToCustomers: false,
       allergensDeclared: true,
       allergensList: [],
-      temperatureCelsius: draft.storageClass === "HOT_HELD" ? 66 : draft.storageClass === "CHILLED" ? 4 : null,
+      temperatureCelsius:
+        draft.storageClass === "HOT_HELD" ? 66 : draft.storageClass === "CHILLED" ? 4 : null,
       photoHash: `wa-photo-${Date.now()}`,
       donorDeclarationAccepted: true,
     });
     setCreatedBatchMsg(
-      `Listing ${created.code} created -> Status: ${created.status}. Ready for Safety Reviewer approval!`
+      `Listing ${created.code} created -> Status: ${created.status}. Ready for Safety Reviewer approval!`,
     );
   };
 
@@ -100,124 +100,121 @@ export function WhatsAppAssistantPage() {
         indexable={false}
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="flex flex-col rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <MessageCircle className="h-5 w-5 text-brand-800" aria-hidden="true" />
-            <h1 className="text-lg font-bold text-stone-950">
-              WhatsApp Rescue Assistant (Simulator)
-            </h1>
-          </div>
-          <p className="mt-1 text-xs text-stone-600">
-            Deterministic Hinglish &amp; English parser runs first; missing cooked time or storage always triggers a follow-up question.
-          </p>
+      <div className="stack">
+        <div className="page-head">
+          <h1>{locale === "hi" ? "व्हाट्सऐप सहायक" : "WhatsApp assistant"}</h1>
+          <p>Try a donation in English or Hinglish. This simulator creates a local draft.</p>
+        </div>
+        <div className="split">
+          <Card className="stack">
+            <h2>
+              <MessageCircle />
+              Conversation
+            </h2>
+            <div className="chat-log space-y-2.5 overflow-y-auto rounded-xl border border-soft tint p-3 max-h-[340px]">
+              {messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                    m.sender === "DONOR"
+                      ? "ml-auto action-fill text-white"
+                      : "mr-auto border border-soft paper"
+                  }`}
+                >
+                  {m.text}
+                </div>
+              ))}
+            </div>
 
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {SAMPLE_MESSAGES.map((sample) => (
+            <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                aria-label="Message"
+                placeholder="Type English or Hinglish message..."
+                className="min-h-[44px] flex-1 rounded-xl border border-soft px-3 text-sm"
+              />
               <button
-                key={sample}
-                type="button"
-                onClick={() => sendMessage(sample)}
-                className="rounded-lg border border-brand-800/20 bg-brand-50 px-2.5 py-1.5 text-left text-[11px] font-semibold text-brand-900 hover:bg-brand-100"
+                type="submit"
+                aria-label="Send message"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl action-fill px-4 text-sm font-bold text-white"
               >
-                {sample}
+                <Send className="h-4 w-4" aria-hidden="true" />
+                <span>Send</span>
               </button>
-            ))}
-          </div>
+            </form>
+            <h3>Try an example</h3>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {SAMPLE_MESSAGES.map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => sendMessage(sample)}
+                  className="rounded-lg border border-soft tint-success px-2.5 py-1.5 text-left text-xs font-semibold color-success"
+                >
+                  {sample}
+                </button>
+              ))}
+            </div>
+          </Card>
 
-          <div className="mt-4 flex-1 space-y-2.5 overflow-y-auto rounded-xl border border-stone-200 bg-stone-50 p-3 max-h-[340px]">
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                  m.sender === "DONOR"
-                    ? "ml-auto bg-brand-800 text-white"
-                    : "mr-auto border border-stone-200 bg-white text-stone-900"
-                }`}
-              >
-                {m.text}
+          <Card className="stack">
+            <h2>Donation details</h2>
+            <p className="text-xs subdued">{draft.confidenceNote}</p>
+
+            <dl className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="rounded-xl tint p-3">
+                <dt className="subdued">Quantity</dt>
+                <dd className="font-bold">{draft.portions ?? "Missing"}</dd>
               </div>
-            ))}
-          </div>
+              <div className="rounded-xl tint p-3">
+                <dt className="subdued">Dietary</dt>
+                <dd className="font-bold">{draft.dietary ?? "Missing"}</dd>
+              </div>
+              <div className="rounded-xl tint p-3">
+                <dt className="subdued">Category</dt>
+                <dd className="font-bold">{draft.category ?? "Missing"}</dd>
+              </div>
+              <div className="rounded-xl tint p-3">
+                <dt className="subdued">Cooked Time</dt>
+                <dd className="font-bold">
+                  {draft.prepTimeIso
+                    ? new Date(draft.prepTimeIso).toLocaleTimeString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                      })
+                    : "Time needed"}
+                </dd>
+              </div>
+              <div className="rounded-xl tint p-3">
+                <dt className="subdued">Storage / Packing</dt>
+                <dd className="font-bold">
+                  {draft.storageClass ?? "Missing"} / {draft.packedStatus ?? "Missing"}
+                </dd>
+              </div>
+              <div className="rounded-xl tint p-3">
+                <dt className="subdued">Pickup Location</dt>
+                <dd className="font-bold">{draft.locationLabel ?? "Missing"}</dd>
+              </div>
+            </dl>
 
-          <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Type English or Hinglish message..."
-              className="min-h-[44px] flex-1 rounded-xl border border-stone-300 px-3 text-sm"
-            />
             <button
-              type="submit"
-              aria-label="Send message"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-brand-800 px-4 text-sm font-bold text-white"
+              type="button"
+              disabled={draft.missingFields.length > 0}
+              onClick={confirmAndCreate}
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl action-fill px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:tint"
             >
-              <Send className="h-4 w-4" aria-hidden="true" />
-              <span>Send</span>
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {draft.missingFields.length > 0
+                  ? `Still needed · ${draft.missingFields.join(", ")}`
+                  : "Confirm & Create Donation Batch"}
+              </span>
             </button>
-          </form>
-        </section>
 
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-4">
-          <h2 className="text-lg font-bold text-stone-950">
-            Structured Safety Extraction Inspector
-          </h2>
-          <p className="text-xs text-stone-600">{draft.confidenceNote}</p>
-
-          <dl className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Quantity</dt>
-              <dd className="font-bold text-stone-900">{draft.portions ?? "Missing"}</dd>
-            </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Dietary</dt>
-              <dd className="font-bold text-stone-900">{draft.dietary ?? "Missing"}</dd>
-            </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Category</dt>
-              <dd className="font-bold text-stone-900">{draft.category ?? "Missing"}</dd>
-            </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Cooked Time</dt>
-              <dd className="font-bold text-stone-900">
-                {draft.prepTimeIso
-                  ? new Date(draft.prepTimeIso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })
-                  : "MISSING (Must Ask)"}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Storage / Packing</dt>
-              <dd className="font-bold text-stone-900">
-                {draft.storageClass ?? "Missing"} / {draft.packedStatus ?? "Missing"}
-              </dd>
-            </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Pickup Location</dt>
-              <dd className="font-bold text-stone-900">{draft.locationLabel ?? "Missing"}</dd>
-            </div>
-          </dl>
-
-          <button
-            type="button"
-            disabled={draft.missingFields.length > 0}
-            onClick={confirmAndCreate}
-            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-brand-800 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-stone-300"
-          >
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            <span>
-              {draft.missingFields.length > 0
-                ? `Cannot Create — Missing: ${draft.missingFields.join(", ")}`
-                : "Confirm & Create Donation Batch"}
-            </span>
-          </button>
-
-          {createdBatchMsg && (
-            <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-950">
-              {createdBatchMsg}
-            </p>
-          )}
-        </section>
+            {createdBatchMsg && <Toast>{createdBatchMsg}</Toast>}
+          </Card>
+        </div>
       </div>
     </>
   );

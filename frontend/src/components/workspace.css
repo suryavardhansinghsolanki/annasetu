@@ -207,3 +207,31 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.workspace .control > svg + input {
+  padding-left: 44px;
+}
+.workspace .table-tools select {
+  width: auto;
+  max-width: 100%;
+}
+.workspace .records th {
+  padding-block: 4px;
+}
+.workspace label:has(input[type="file"]):focus-within {
+  outline: 3px solid var(--link);
+}
+.workspace .chat-log {
+  background: var(--soft);
+  padding: 18px;
+  min-height: 190px;
+}
+.workspace .card:has(.chat-log) form {
+  flex-wrap: nowrap;
+}
+.workspace .chat-log .action-fill {
+  border-bottom-right-radius: 3px;
+}
+.workspace .chat-log .paper {
+  border-bottom-left-radius: 3px;
+}

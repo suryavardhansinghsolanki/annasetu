@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Download, PackagePlus, Sparkles, Upload } from "lucide-react";
+import { Download, PackagePlus, Utensils, Sprout, Sparkles, Upload } from "lucide-react";
+import { Button, Card, Table, Chart, Stat, Toast, Skeleton } from "../components/ui";
 import { SeoHead } from "../components/SeoHead";
 import { SpoilageTimerBadge } from "../components/SpoilageTimerBadge";
 import { StatusPill } from "../components/StatusPill";
@@ -27,7 +28,7 @@ const QUICK_TEMPLATES: Array<{
   temp: number;
 }> = [
   {
-    label: "Hotel Dinner Staples (100)",
+    label: "Hotel dinner · 100",
     foodName: "Dal Tadka, Jeera Rice & Phulka",
     category: "COOKED_STAPLES",
     dietary: "VEG",
@@ -36,7 +37,7 @@ const QUICK_TEMPLATES: Array<{
     temp: 66,
   },
   {
-    label: "Banquet 500-Portion Test",
+    label: "Banquet · 500",
     foodName: "Banquet Veg Thali (Dal, Sabzi, Rice, Roti)",
     category: "COOKED_STAPLES",
     dietary: "VEG",
@@ -45,7 +46,7 @@ const QUICK_TEMPLATES: Array<{
     temp: 68,
   },
   {
-    label: "High-Risk Paneer / Kheer (60)",
+    label: "Paneer & kheer · 60",
     foodName: "Paneer Butter Masala & Kheer",
     category: "HIGH_RISK_COOKED",
     dietary: "VEG",
@@ -56,21 +57,25 @@ const QUICK_TEMPLATES: Array<{
 ];
 
 export function DonorDashboardPage() {
-  const { activeRole, activeOrgId, organisations, batches, allocations, createDonationBatch } = useAnnaSetu();
+  const { locale, activeRole, activeOrgId, organisations, batches, allocations, createDonationBatch } =
+    useAnnaSetu();
   const donorOrgs = organisations.filter((o) => o.role === "donor");
   const [serverDonations, setServerDonations] = useState<ServerDonationItem[]>([]);
   const [serverImpact, setServerImpact] = useState<DonorImpactSummary | null>(null);
   const [photoStorageKey, setPhotoStorageKey] = useState<string | null>(null);
   const [loadingLive, setLoadingLive] = useState(false);
 
+  const [offline, setOffline] = useState(false),
+    [sending, setSending] = useState(false);
   const loadDonorLive = useCallback(async () => {
     setLoadingLive(true);
     try {
       const [donList, imp] = await Promise.all([fetchServerDonations(), fetchDonorImpact()]);
       setServerDonations(donList);
       setServerImpact(imp);
+      setOffline(false);
     } catch {
-      // Fallback to local seed view when backend offline
+      setOffline(true);
     } finally {
       setLoadingLive(false);
     }
@@ -89,7 +94,7 @@ export function DonorDashboardPage() {
   const [useByHoursFromNow, setUseByHoursFromNow] = useState(4);
   const [storageClass, setStorageClass] = useState<StorageClass>("HOT_HELD");
   const [handlingHistory, setHandlingHistory] = useState(
-    "Kept covered in sanitized steel cambros; never placed on guest buffet."
+    "Kept covered in sanitized steel cambros; never placed on guest buffet.",
   );
   const [alreadyServed, setAlreadyServed] = useState(false);
   const [allergensDeclared, setAllergensDeclared] = useState(true);
@@ -110,7 +115,9 @@ export function DonorDashboardPage() {
     setStorageClass(tpl.storageClass);
     setTemperatureCelsius(String(tpl.temp));
     setPhotoHash(`tpl-${tpl.portions}-${Date.now()}`);
-    setSubmitFeedback(`Loaded template "${tpl.label}". Review mandatory safety checks before submitting.`);
+    setSubmitFeedback(
+      `Loaded template "${tpl.label}". Review mandatory safety checks before submitting.`,
+    );
   };
 
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -171,7 +178,7 @@ export function DonorDashboardPage() {
         donor_declaration: declarationAccepted,
       });
       setSubmitFeedback(
-        `Saved to server (${serverCreated.code}) -> Status: ${serverCreated.status} (${serverCreated.screening.reason_summary})`
+        `Saved to server (${serverCreated.code}) -> Status: ${serverCreated.status} (${serverCreated.screening.reason_summary})`,
       );
       await loadDonorLive();
     } catch (err) {
@@ -200,7 +207,7 @@ export function DonorDashboardPage() {
       });
 
       setSubmitFeedback(
-        `Batch ${created.code} created -> Status: ${created.status} (${created.screening.reasonSummary})`
+        `Batch ${created.code} created -> Status: ${created.status} (${created.screening.reasonSummary})`,
       );
     }
   };
@@ -212,9 +219,7 @@ export function DonorDashboardPage() {
 
   const confirmedMealsForDonor =
     serverImpact?.confirmed_meals_delivered ??
-    allocations
-      .filter((a) => a.status === "DELIVERED")
-      .reduce((sum, a) => sum + a.deliveredPortions, 0);
+    allocations.filter((a) => a.status === "DELIVERED").reduce((sum, a) => sum + a.deliveredPortions, 0);
 
   const exportStatement = () => {
     const payload = {
@@ -234,6 +239,33 @@ export function DonorDashboardPage() {
     URL.revokeObjectURL(url);
   };
 
+  const history = [
+    ...serverDonations.map((d) => ({
+      id: d.id,
+      name: d.food_name,
+      code: d.code,
+      status: d.status,
+      portions: d.remaining_portions + "/" + d.total_portions + " " + d.unit,
+      storage: d.dietary + " · " + d.storage_class,
+      prep: d.prep_at,
+      end: d.declared_use_by,
+      category: d.category as FoodCategory,
+      note: "Server",
+    })),
+    ...scopedLocalBatches.map((b) => ({
+      id: b.id,
+      name: b.foodName,
+      code: b.code,
+      status: b.status,
+      portions: b.remainingPortions + "/" + b.totalPortions + " " + b.unit,
+      storage: b.dietary + " · " + b.storageClass,
+      prep: b.prepAtIso,
+      end: b.declaredUseByIso,
+      category: b.category,
+      note: b.screening.reasonSummary + " · " + b.screening.whoMustAct,
+    })),
+  ];
+  const hi = locale === "hi";
   return (
     <>
       <SeoHead
@@ -242,42 +274,90 @@ export function DonorDashboardPage() {
         path="/donor"
         indexable={false}
       />
-
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm lg:col-span-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <PackagePlus className="h-5 w-5 text-brand-800" aria-hidden="true" />
-                <h1 className="text-lg font-bold text-stone-950">
-                  60-Second Surplus Donation (Templates + Mandatory Safety Gate)
-                </h1>
-              </div>
+      <div className="stack">
+        <div className="row page-head">
+          <div>
+            <h1>{hi ? "भोजन दान" : "Food donations"}</h1>
+            <p>
+              {hi
+                ? "अतिरिक्त भोजन दर्ज करें और पिकअप देखें।"
+                : "Share surplus food and track the time left for pickup."}
+            </p>
+          </div>
+          <a className="btn secondary" href="#donations">
+            {hi ? "दान देखें" : "View donations"}
+          </a>
+        </div>
+        {offline && (
+          <Toast tone="warning">
+            Could not load server records. Showing local data.{" "}
+            <button onClick={() => void loadDonorLive()} className="underline">
+              Retry
+            </button>
+          </Toast>
+        )}
+        {loadingLive ? (
+          <Skeleton />
+        ) : (
+          <div className="stats">
+            <Stat
+              icon={PackagePlus}
+              label={hi ? "दान बैच" : "Batches posted"}
+              value={serverImpact?.total_batches ?? scopedLocalBatches.length}
+            />
+            <Stat
+              icon={Utensils}
+              label={hi ? "परोसी गई थालियाँ" : "Portions offered"}
+              value={
+                serverImpact?.offered_portions ??
+                scopedLocalBatches.reduce((n, b) => n + b.totalPortions, 0)
+              }
+              tone="warning"
+            />
+            <Stat
+              icon={Sprout}
+              label={hi ? "पुष्ट भोजन" : "Meals delivered"}
+              value={confirmedMealsForDonor}
+            />
+          </div>
+        )}
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          <Card className="stack xl:col-span-2">
+            <div className="row">
+              <h2>{hi ? "नया दान" : "New donation"}</h2>
               {selectedDonor && <StatusPill status={selectedDonor.verificationStatus} />}
             </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              {QUICK_TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.label}
-                  type="button"
-                  onClick={() => applyTemplate(tpl)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-brand-700/30 bg-brand-50 px-3 text-xs font-semibold text-brand-900 hover:bg-brand-100"
-                >
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{tpl.label}</span>
-                </button>
-              ))}
+            <div>
+              <small>{hi ? "टेम्पलेट चुनें या नीचे भरें" : "Use a template or fill in the details below"}</small>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {QUICK_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-soft tint-success px-3 text-xs font-semibold color-success"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{tpl.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            <form
+              onSubmit={(e) => {
+                setSending(true);
+                void handleSubmit(e).finally(() => setSending(false));
+              }}
+              className="stack"
+            >
+              <h3>{hi ? "भोजन का विवरण" : "Food details"}</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Donor Organisation
                   <select
                     value={donorOrgId}
                     onChange={(e) => setDonorOrgId(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft paper px-3 text-sm"
                   >
                     {donorOrgs.map((o) => (
                       <option key={o.id} value={o.id}>
@@ -287,25 +367,25 @@ export function DonorDashboardPage() {
                   </select>
                 </label>
 
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Food Item / Dish Name *
                   <input
                     type="text"
                     required
                     value={foodName}
                     onChange={(e) => setFoodName(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Food Category *
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as FoodCategory)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft paper px-3 text-sm"
                   >
                     <option value="COOKED_STAPLES">Cooked Staples (4h)</option>
                     <option value="HIGH_RISK_COOKED">High-Risk Dairy/Meat/Egg (2h)</option>
@@ -314,19 +394,19 @@ export function DonorDashboardPage() {
                   </select>
                 </label>
 
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Dietary Type *
                   <select
                     value={dietary}
                     onChange={(e) => setDietary(e.target.value as DietaryType)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft paper px-3 text-sm"
                   >
                     <option value="VEG">Vegetarian (VEG)</option>
                     <option value="NON_VEG">Non-Vegetarian (NON_VEG)</option>
                   </select>
                 </label>
 
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Portions / Meals *
                   <input
                     type="number"
@@ -335,13 +415,13 @@ export function DonorDashboardPage() {
                     required
                     value={totalPortions}
                     onChange={(e) => setTotalPortions(Number(e.target.value))}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
               </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                <label className="block text-xs font-semibold text-stone-700">
+              <h3>{hi ? "समय और भंडारण" : "Timing & storage"}</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-semibold">
                   Cooked (mins ago) *
                   <input
                     type="number"
@@ -349,11 +429,11 @@ export function DonorDashboardPage() {
                     max={1440}
                     value={minutesSinceCooked}
                     onChange={(e) => setMinutesSinceCooked(Number(e.target.value))}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
 
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Declared Use-By (hrs)
                   <input
                     type="number"
@@ -361,16 +441,16 @@ export function DonorDashboardPage() {
                     max={48}
                     value={useByHoursFromNow}
                     onChange={(e) => setUseByHoursFromNow(Number(e.target.value))}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
 
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Storage Condition *
                   <select
                     value={storageClass}
                     onChange={(e) => setStorageClass(e.target.value as StorageClass)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft paper px-3 text-sm"
                   >
                     <option value="HOT_HELD">Hot-Held (&gt;60°C)</option>
                     <option value="CHILLED">Chilled (&lt;5°C)</option>
@@ -379,7 +459,7 @@ export function DonorDashboardPage() {
                   </select>
                 </label>
 
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Manual Temp (°C)
                   <input
                     type="number"
@@ -387,55 +467,60 @@ export function DonorDashboardPage() {
                     value={temperatureCelsius}
                     onChange={(e) => setTemperatureCelsius(e.target.value)}
                     placeholder="Optional"
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Handling History *
                   <input
                     type="text"
                     required
                     value={handlingHistory}
                     onChange={(e) => setHandlingHistory(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
 
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Declared Allergens (comma-separated)
                   <input
                     type="text"
                     value={allergensText}
                     onChange={(e) => setAllergensText(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-sm"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
               </div>
-
+              <h3>{hi ? "सुरक्षा जाँच" : "Safety checks"}</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-dashed border-stone-400 bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-800">
-                  <Upload className="h-4 w-4 text-brand-800" aria-hidden="true" />
-                  <span className="truncate">Evidence Photo: {photoName || "Upload JPEG/PNG"}</span>
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => void handlePhotoUpload(e)} className="sr-only" />
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-dashed border-soft tint px-3 py-2 text-xs font-semibold">
+                  <Upload className="h-4 w-4 color-success" aria-hidden="true" />
+                  <span>Evidence Photo: {photoName || "Upload JPEG/PNG"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => void handlePhotoUpload(e)}
+                    className="sr-only"
+                  />
                 </label>
 
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold">
                   Photo Hash (Duplicate Check)
                   <input
                     type="text"
                     value={photoHash}
                     onChange={(e) => setPhotoHash(e.target.value)}
                     placeholder="Leave blank to test PHOTO_EVIDENCE_MISSING"
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-stone-300 px-3 text-xs font-mono"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-xs font-mono"
                   />
                 </label>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs">
-                <label className="flex items-center gap-2 font-semibold text-red-900">
+              <div className="space-y-2 rounded-xl border border-soft tint p-3 text-xs">
+                <label className="flex items-center gap-2 font-semibold color-danger">
                   <input
                     type="checkbox"
                     checked={alreadyServed}
@@ -445,7 +530,7 @@ export function DonorDashboardPage() {
                   <span>Food was already served or plated to customers (triggers REJECTED)</span>
                 </label>
 
-                <label className="flex items-center gap-2 font-semibold text-stone-800">
+                <label className="flex items-center gap-2 font-semibold">
                   <input
                     type="checkbox"
                     checked={allergensDeclared}
@@ -455,7 +540,7 @@ export function DonorDashboardPage() {
                   <span>Known allergens are accurately declared above</span>
                 </label>
 
-                <label className="flex items-center gap-2 font-semibold text-stone-900">
+                <label className="flex items-center gap-2 font-semibold">
                   <input
                     type="checkbox"
                     checked={declarationAccepted}
@@ -467,155 +552,138 @@ export function DonorDashboardPage() {
                   </span>
                 </label>
               </div>
-
-              <button
-                type="submit"
-                className="min-h-[48px] w-full rounded-xl bg-brand-800 px-5 text-sm font-bold text-white shadow-sm hover:bg-brand-900"
-              >
-                Submit Surplus &amp; Run Safety Screening
-              </button>
+              <Button busy={sending} type="submit">
+                {hi ? "दान जमा करें और सुरक्षा जाँच करें" : "Submit Surplus & Run Safety Screening"}
+              </Button>
             </form>
-
             {submitFeedback && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-950">
-                <span>{submitFeedback}</span>
-                <Link to="/safety" className="font-bold text-brand-900 underline">
-                  Go to Safety Queue →
-                </Link>
-              </div>
+              <Toast
+                tone={/Blocked|Invalid|exceeds|REJECTED/.test(submitFeedback) ? "danger" : "success"}
+                onClose={() => setSubmitFeedback(null)}
+              >
+                {submitFeedback}{" "}
+                {activeRole === "admin" && (
+                  <Link to="/safety" className="text-link">
+                    Safety queue
+                  </Link>
+                )}
+              </Toast>
             )}
-          </section>
-
+          </Card>
           <aside className="space-y-4">
             {selectedDonor && (
-              <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-2">
-                <h2 className="text-sm font-bold text-stone-950">Donor Trust Indicator</h2>
-                <p className="text-xs text-stone-600">{selectedDonor.name}</p>
+              <Card className="stack">
+                <h2>Donor Trust Indicator</h2>
+                <p className="text-xs subdued">{selectedDonor.name}</p>
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-stone-50 p-2.5">
-                    <span className="text-stone-500">Status</span>
+                  <div className="rounded-xl tint p-2.5">
+                    <span className="subdued">Status</span>
                     <p className="font-bold">{selectedDonor.verificationStatus}</p>
                   </div>
-                  <div className="rounded-xl bg-stone-50 p-2.5">
-                    <span className="text-stone-500">Violations</span>
+                  <div className="rounded-xl tint p-2.5">
+                    <span className="subdued">Violations</span>
                     <p className="font-bold">{selectedDonor.violationsCount}</p>
                   </div>
-                  <div className="rounded-xl bg-stone-50 p-2.5">
-                    <span className="text-stone-500">Accuracy</span>
+                  <div className="rounded-xl tint p-2.5">
+                    <span className="subdued">Accuracy</span>
                     <p className="font-bold">{Math.round(selectedDonor.reliabilityScore * 100)}%</p>
                   </div>
-                  <div className="rounded-xl bg-stone-50 p-2.5">
-                    <span className="text-stone-500">Normal Max</span>
+                  <div className="rounded-xl tint p-2.5">
+                    <span className="subdued">Normal Max</span>
                     <p className="font-bold">{selectedDonor.normalMaxPortions} portions</p>
                   </div>
                 </div>
-                <p className="text-[11px] text-stone-500">
+                <p className="text-xs subdued">
                   Trust indicator routes risky donors to manual review; it never ranks or promotes food.
                 </p>
-              </section>
+              </Card>
             )}
 
-            <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-3">
-              <h2 className="text-sm font-bold text-stone-950">
-                Monthly Impact Statement (Non-Tax)
-              </h2>
-              <p className="text-xs text-stone-600">
-                Confirmed delivered meals: <strong>{confirmedMealsForDonor}</strong>. Section 80G excludes in-kind food donations.
+            <Card className="stack">
+              <h2>Monthly Impact Statement (Non-Tax)</h2>
+              <p className="text-xs subdued">
+                Confirmed delivered meals: <strong>{confirmedMealsForDonor}</strong>. Section 80G
+                excludes in-kind food donations.
               </p>
-              <div className="rounded-xl bg-stone-50 p-2.5 text-[11px] text-stone-700 space-y-1">
-                <strong className="block text-stone-900">Surplus Analytics by Category</strong>
-                {(["COOKED_STAPLES", "HIGH_RISK_COOKED", "BAKERY_DRY", "PACKAGED_SEALED"] as const).map(
-                  (cat) => {
-                    const count = batches
+              <Chart
+                title="Local portions by category"
+                entries={["COOKED_STAPLES", "HIGH_RISK_COOKED", "BAKERY_DRY", "PACKAGED_SEALED"].map(
+                  (cat) => [
+                    cat.replaceAll("_", " ").toLowerCase(),
+                    scopedLocalBatches
                       .filter((b) => b.category === cat)
-                      .reduce((s, b) => s + b.totalPortions, 0);
-                    return (
-                      <div key={cat} className="flex justify-between">
-                        <span>{cat}</span>
-                        <strong>{count} portions</strong>
-                      </div>
-                    );
-                  }
+                      .reduce((n, b) => n + b.totalPortions, 0),
+                  ],
                 )}
-              </div>
+              />
               <button
                 type="button"
                 onClick={exportStatement}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-3 text-xs font-bold text-stone-800 hover:bg-stone-100"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-soft tint px-3 text-xs font-bold"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Download CSR/ESG Handover JSON</span>
+                <span>Download statement (JSON)</span>
               </button>
-            </section>
+            </Card>
           </aside>
         </div>
-
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-stone-950">
-              Own Organisation Donations &amp; Live Spoilage Timers
-            </h2>
-            <span className="text-xs text-stone-500">
-              {loadingLive ? "Syncing server batches..." : `${serverDonations.length} server batch(es)`}
-            </span>
-          </div>
-          <div className="mt-3 space-y-3">
-            {serverDonations.map((d) => (
-              <div key={d.id} className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-mono font-bold text-brand-900">{d.code}</span>{" "}
-                    <strong className="text-sm text-stone-900">{d.food_name}</strong>
-                    <span className="ml-2 text-xs text-stone-600">
-                      ({d.remaining_portions}/{d.total_portions} {d.unit} · {d.dietary} · {d.storage_class})
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Link
-                      to={`/passport/${d.id}`}
-                      className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-bold text-stone-800"
-                    >
-                      Passport
-                    </Link>
-                    <StatusPill status={d.status as "SUBMITTED"} />
-                  </div>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <Card className="stack" id="donations">
+          <h2>{hi ? "दान और समय सीमा" : "Donation history & time remaining"}</h2>
+          <Table
+            rows={history}
+            title="donations"
+            empty="Submit a surplus donation to start tracking your first batch."
+            filter={(b) => b.status}
+            columns={[
+              {
+                label: "Batch",
+                value: (b) => b.name + " " + b.code,
+                render: (b) => (
+                  <>
+                    <strong>{b.name}</strong>
+                    <p>{b.code}</p>
+                    <small>{b.note}</small>
+                  </>
+                ),
+              },
+              {
+                label: "Remaining",
+                value: (b) => b.portions,
+                render: (b) => (
+                  <>
+                    {b.portions}
+                    <p>{b.storage}</p>
+                  </>
+                ),
+              },
+              {
+                label: "Status",
+                value: (b) => b.status,
+                render: (b) => <StatusPill status={b.status} />,
+              },
+              {
+                label: "Use by",
+                value: (b) => b.end,
+                render: (b) => (
                   <SpoilageTimerBadge
-                    prepAtIso={d.prep_at}
-                    declaredUseByIso={d.declared_use_by}
-                    category={d.category as FoodCategory}
-                  />
-                  <span className="text-xs text-stone-600">{d.screening.reason_summary}</span>
-                </div>
-              </div>
-            ))}
-            {scopedLocalBatches.map((b) => (
-              <div key={b.id} className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-mono font-bold text-brand-900">{b.code}</span>{" "}
-                    <strong className="text-sm text-stone-900">{b.foodName}</strong>
-                    <span className="ml-2 text-xs text-stone-600">
-                      ({b.remainingPortions}/{b.totalPortions} {b.unit} · {b.dietary} · {b.storageClass})
-                    </span>
-                  </div>
-                  <StatusPill status={b.status} />
-                </div>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <SpoilageTimerBadge
-                    prepAtIso={b.prepAtIso}
-                    declaredUseByIso={b.declaredUseByIso}
+                    prepAtIso={b.prep}
+                    declaredUseByIso={b.end}
                     category={b.category}
                   />
-                  <span className="text-xs text-stone-600">
-                    {b.screening.reasonSummary} — <strong>Next:</strong> {b.screening.whoMustAct}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+                ),
+              },
+              {
+                label: "Details",
+                value: () => "",
+                render: (b) => (
+                  <Link className="text-link" to={"/passport/" + b.id}>
+                    Passport
+                  </Link>
+                ),
+              },
+            ]}
+          />
+        </Card>
       </div>
     </>
   );
