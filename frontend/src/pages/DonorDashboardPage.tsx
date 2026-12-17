@@ -496,14 +496,14 @@ export function DonorDashboardPage() {
               </div>
               <h3>{hi ? "सुरक्षा जाँच" : "Safety checks"}</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-dashed border-soft tint px-3 py-2 text-xs font-semibold">
+                <label className="relative flex min-h-[44px] cursor-pointer items-center gap-2 overflow-hidden rounded-xl border border-dashed border-soft tint px-3 py-2 text-xs font-semibold">
                   <Upload className="h-4 w-4 color-success" aria-hidden="true" />
-                  <span>Evidence Photo: {photoName || "Upload JPEG/PNG"}</span>
+                  <span className="truncate">Evidence Photo: {photoName || "Upload JPEG/PNG"}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => void handlePhotoUpload(e)}
-                    className="sr-only"
+                    className="sr-only left-0 top-0"
                   />
                 </label>
 

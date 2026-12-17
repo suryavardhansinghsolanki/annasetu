@@ -1,13 +1,22 @@
 # PROGRESS.md — AnnaSetu Build Log
 
 ## Current Status
-- **Active Phase:** Phase 3 Complete (5 Role Portals + Supabase DDL Generated) — Waiting for `next phase` (Phase 4: UI Redesign)
+- **Active Phase:** Phase 4 Complete (UI Redesign Verified Desktop + 360px Mobile) — Waiting for `next phase` (Phase 5: Security Hardening & Full Verification)
 - **Last Updated:** 2026-12-18
-- **Next Gate:** Run `db/supabase_schema.sql` in Supabase SQL Editor, push to GitHub locally, and reply `next phase`.
+- **Next Gate:** Push commits to GitHub locally (`git push -u origin main`) and reply `next phase`.
 
 ---
 
 ## Phase Log
+
+### Phase 4 (UI Redesign & Responsive Polish): Complete & Verified Locally
+- **Implemented & Fixed:**
+  1. **Design System & Shell (`frontend/src/index.css`, `frontend/src/components/ui.tsx`, `Layout.tsx`, `Brand.tsx`):** Custom light/dark tokens (`--forest`, `--canvas`), bundled fonts (`Inter`, `Fraunces`, `Noto Sans Devanagari`), collapsible desktop sidebar rail + `Ctrl+K` page search, mobile fixed bottom navigation + `More` drawer, and unified components (`Button`, `Input`, `Select`, `Card`, `Badge`, `Tabs`, `Table`, `Chart`, `Stat`, `Toast`, `Skeleton`, `Modal`, `Drawer`, `EmptyState`).
+  2. **Mobile & Desktop Overflow Fix (`frontend/src/pages/DonorDashboardPage.tsx`):** Added `relative overflow-hidden` on the photo upload `<label>` and `sr-only left-0 top-0` on `<input type="file">`, eliminating horizontal overflow on `/donor` at both `1280px` desktop and `360px` mobile viewports.
+- **Verified Evidence:**
+  - `npm --prefix frontend run lint`, `typecheck`, `test` (`8/8` across 2 files), `build` (`vite build`, `32` PWA entries): all exited `0`.
+  - `ruff check`: `All checks passed!`; `mypy api`: `0` issues (`28` source files); `pytest tests/api -v`: `33/33` passed.
+  - `tests/e2e/verify_live_ui.py`: passed all 15 routes on Desktop (`1280px`) and Mobile (`360px`) with `0` horizontal overflow, `0` console/page errors, and full role/auth/matching/transport/passport/WhatsApp E2E checks.
 
 ### Phase 3 (Role Portals & Supabase SQL): Complete & Verified Locally
 - **Implemented:**
