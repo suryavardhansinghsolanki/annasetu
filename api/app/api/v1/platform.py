@@ -74,6 +74,11 @@ async def create_event(
 ) -> dict[str, object]:
     if actor.organisation_id is None:
         raise AppError(status_code=403, code="ORG_REQUIRED", message="Host organisation required.")
+    org = session.get(Organisation, actor.organisation_id)
+    if org is None or (org.verification_status != "VERIFIED" and actor.role != "admin"):
+        raise AppError(
+            status_code=403, code="DONOR_NOT_VERIFIED", message="Host organisation must be verified first."
+        )
     ready = body.food_ready_at if body.food_ready_at.tzinfo else body.food_ready_at.replace(tzinfo=UTC)
     evt = WeddingEvent(
         host_org_id=actor.organisation_id,
@@ -179,19 +184,30 @@ async def list_funds(
 @router.post("/funds/pledge", summary="Add simulated sponsor pledge")
 async def add_pledge(
     body: PledgeBody,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     actor: ActorContext = Depends(require_roles("sponsor", "admin")),
     session: Session = Depends(db_session),
 ) -> dict[str, object]:
+    idem_key = f"pledge:{idempotency_key.strip()}" if idempotency_key and idempotency_key.strip() else f"pledge-{uuid.uuid4()}"
+    existing_entry = session.execute(
+        select(LedgerEntry).where(LedgerEntry.idempotency_key == idem_key)
+    ).scalar_one_or_none()
     pool = session.get(FundPool, body.fund_id)
     if pool is None:
         raise AppError(status_code=404, code="FUND_NOT_FOUND", message="Fund pool not found.")
+    if existing_entry is not None:
+        return {
+            "fund_id": str(pool.id),
+            "available_paise": pool.available_paise,
+            "simulation_notice": "Simulation: no real money moves.",
+        }
     pool.available_paise += body.amount_paise
     session.add(
         LedgerEntry(
             fund_id=pool.id,
             state="AVAILABLE",
             amount_paise=body.amount_paise,
-            idempotency_key=f"pledge-{uuid.uuid4()}",
+            idempotency_key=idem_key,
             note=f"{body.note} (Simulation: no real money moves.)",
             actor_user_id=actor.user_id,
         )

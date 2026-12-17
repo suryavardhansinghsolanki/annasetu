@@ -182,8 +182,8 @@ def require_roles(*allowed_roles: str):  # type: ignore[no-untyped-def]
 
 
 def enforce_org_ownership(actor: ActorContext, target_org_id: uuid.UUID) -> None:
-    """Enforce server-side organisation isolation unless actor is platform admin/safety lead."""
-    if actor.role in {"admin", "safety_reviewer"}:
+    """Enforce server-side organisation isolation unless actor is platform admin."""
+    if actor.role == "admin":
         return
     if actor.organisation_id != target_org_id:
         raise AppError(

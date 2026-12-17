@@ -185,6 +185,13 @@ async def pickup_job(
     job = session.get(TransportJob, job_id)
     if job is None:
         raise AppError(status_code=404, code="JOB_NOT_FOUND", message="Job not found.")
+    if actor.role == "volunteer" and job.driver_user_id != actor.user_id:
+        raise AppError(status_code=403, code="FORBIDDEN", message="Job is assigned to another driver.")
+    if actor.role == "donor":
+        donation = session.get(Donation, job.donation_id)
+        if donation is None:
+            raise AppError(status_code=404, code="DONATION_NOT_FOUND", message="Donation not found.")
+        enforce_org_ownership(actor, donation.donor_org_id)
     settings: Settings = request.app.state.settings
     updated = process_pickup_handover(
         session=session,
@@ -274,7 +281,7 @@ async def approve_payout(
 @router.post("/routes/optimise", summary="Optimise multi-pickup multi-drop route with OR-Tools")
 async def optimise_route(
     body: OptimiseRouteBody,
-    actor: ActorContext = Depends(get_current_actor),
+    actor: ActorContext = Depends(require_roles("volunteer", "admin")),
 ) -> dict[str, object]:
     tasks = [
         PickupDropTask(

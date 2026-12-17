@@ -77,7 +77,7 @@ async def request_otp(
     challenge = OTPChallenge(
         identifier=identifier,
         otp_hash=hash_secret_token(otp_code, settings.TOKEN_PEPPER),
-        expires_at=datetime.now(UTC) + timedelta(minutes=10),
+        expires_at=datetime.now(UTC) + timedelta(minutes=5),
     )
     session.add(challenge)
 
@@ -91,7 +91,7 @@ async def request_otp(
         "identifier": identifier,
         "provider": delivery.provider,
         "delivered": delivery.delivered,
-        "expires_in_seconds": 600,
+        "expires_in_seconds": 300,
     }
     if delivery.mock_otp_preview is not None:
         resp["mock_otp_preview"] = delivery.mock_otp_preview
@@ -145,6 +145,18 @@ async def verify_otp(
         role=role,
         organisation_id=org_id,
         settings=settings,
+    )
+    session.add(
+        AuditEvent(
+            actor_user_id=user.id,
+            actor_role=role,
+            action="OTP_LOGIN_VERIFIED",
+            entity_type="user",
+            entity_id=str(user.id),
+            new_state="AUTHENTICATED",
+            request_id=getattr(request.state, "request_id", "unknown"),
+            detail="Email OTP verified and access token issued.",
+        )
     )
     session.commit()
     return {

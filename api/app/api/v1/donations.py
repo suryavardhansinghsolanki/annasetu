@@ -246,7 +246,18 @@ async def upload_evidence(
     request: Request,
     file: UploadFile = File(...),
     actor: ActorContext = Depends(require_roles("donor", "admin")),
+    session: Session = Depends(db_session),
 ) -> dict[str, object]:
+    if actor.role != "admin":
+        if actor.organisation_id is None:
+            raise AppError(status_code=403, code="ORG_REQUIRED", message="Donor must belong to an organisation.")
+        donor_org = session.get(Organisation, actor.organisation_id)
+        if donor_org is None or donor_org.verification_status != "VERIFIED":
+            raise AppError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="DONOR_NOT_VERIFIED",
+                message="Donor organisation must be verified before uploading evidence.",
+            )
     settings: Settings = request.app.state.settings
     raw = await file.read()
     stored = store_private_evidence(
@@ -516,7 +527,7 @@ async def recall_donation(
 async def add_checkpoint(
     donation_id: uuid.UUID,
     body: CheckpointBody,
-    actor: ActorContext = Depends(get_current_actor),
+    actor: ActorContext = Depends(require_roles("donor", "volunteer", "safety_reviewer", "admin")),
     session: Session = Depends(db_session),
 ) -> dict[str, object]:
     donation = session.get(Donation, donation_id)
@@ -524,6 +535,19 @@ async def add_checkpoint(
         raise AppError(status_code=404, code="DONATION_NOT_FOUND", message="Donation not found.")
     if actor.role == "donor":
         enforce_org_ownership(actor, donation.donor_org_id)
+    elif actor.role == "volunteer":
+        assigned = session.execute(
+            select(TransportJob.id).where(
+                TransportJob.donation_id == donation.id,
+                TransportJob.driver_user_id == actor.user_id,
+            )
+        ).first()
+        if assigned is None:
+            raise AppError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code="FORBIDDEN",
+                message="Volunteer is not assigned to any job for this donation batch.",
+            )
 
     cp = CheckpointRecord(
         donation_id=donation.id,

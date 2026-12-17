@@ -13,7 +13,6 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "annasetu-e2e-runner": "file:..",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.468.0",
     "qrcode": "^1.5.4",

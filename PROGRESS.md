@@ -1,15 +1,31 @@
 # PROGRESS.md — AnnaSetu Build Log
 
 ## Current Status
-- **Active Phase:** Local Build Complete & Verified — Ready for Final Cloud Deployment (`Phase 10`)
+- **Active Phase:** Phase 1 Complete (Audit, Baseline Security Fixes & GitHub Sync Setup) — Waiting for `next phase` (Phase 2: Auth & RBAC Core)
 - **Last Updated:** 2026-12-18
-- **Next Gate:** Push to GitHub, connect Render + Postgres(PostGIS) + Vercel + Resend/UptimeRobot, verify live URLs + smoke test (`APPROVED` to finish).
+- **Next Gate:** User confirms GitHub access/push + role & free-stack choices and replies `next phase`.
 
 ---
 
 ## Phase Log
 
-### Phase 0–2 (Local-First Full-Stack Build & QA): Complete & Verified
+### Phase 1 (Audit & Baseline): Complete & Verified Locally
+- **Audit Findings Fixed:**
+  1. Closed IDOR & missing role guard on `POST /api/v1/donations/{id}/checkpoints` (`donations.py`): restricted to verified owning donor, assigned volunteer, safety reviewer, or admin.
+  2. Closed IDOR on `POST /api/v1/jobs/{id}/pickup` (`jobs.py`) and restricted `POST /api/v1/routes/optimise` to `volunteer`/`admin`.
+  3. Restricted `POST /api/v1/donations/evidence` and `POST /api/v1/events` to verified donor orgs/admins.
+  4. Removed `safety_reviewer` cross-org bypass from `enforce_org_ownership` (`auth.py`) so only `admin` bypasses org isolation.
+  5. Enforced 5-minute OTP TTL (`300s`) and `OTP_LOGIN_VERIFIED` audit logging (`auth.py`), plus idempotency key support on `POST /api/v1/funds/pledge` (`platform.py`).
+  6. Removed broken `file:..` self-dependency from `frontend/package.json` and stubbed `window.scrollTo` in `frontend/src/test/setup.ts`.
+- **Deferred to Phase 2–4 (by plan):** Full email+password signup, email verification, admin bootstrap, cookie/JWT refresh+CSRF, removing client-side demo OTP bypass, and optional Sponsor role removal pending user confirmation.
+- **Deferred Network Checks:** `git push origin main` and `npm audit` / `pip-audit` timed out in sandbox (no GitHub auth/`gh` CLI + outbound registry timeout).
+- **Verified Evidence:**
+  - `ruff check`: clean (`0` errors); `mypy api`: clean (`28` source files).
+  - `pytest tests/api -v`: `24/24` passed (including 5 new Phase 1 IDOR/RBAC/OTP/idempotency tests in `tests/api/test_phase1_security.py`).
+  - `npm --prefix frontend run lint`, `typecheck`, `test` (`8/8` passed), `build`: all clean.
+  - `tests/e2e/verify_live_ui.py`: desktop (`1280x800`) & mobile (`360x800`) Playwright verified across all 15 routes (`0` overflow, `0` console errors).
+
+### Phase 0–2 (Initial Local-First Full-Stack Build & QA): Complete & Verified
 - **Verified Evidence (2026-12-18, Python 3.14.11 + Node v22.12.0):**
   - `ruff check --config api/pyproject.toml api db tests`: 0 errors.
   - `mypy --config-file api/pyproject.toml api`: 0 errors across 28 source files.
