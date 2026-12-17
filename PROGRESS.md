@@ -9,7 +9,14 @@
 
 ## Phase Log
 
-### Phase 0: Discovery, Setup & Early Deployment (`IN PROGRESS`)
+### Phase 1 (Local-First Frontend Build): Complete (Code Written — Pending Node.js/Vitest/Playwright Run)
+- **Completed:**
+  - Modular React + Vite + TypeScript + Tailwind PWA in `frontend/src/` covering all 9 operational workflows, bilingual English/Hindi UI, Low-Data mode, SEO meta/OpenGraph/JSON-LD/`robots.txt`/`sitemap.xml`, and `360px` mobile-first layout.
+  - Deterministic TypeScript domain engines (`frontend/src/lib/engines.ts`) and Vitest unit tests (`frontend/src/lib/engines.test.ts`, `frontend/src/App.test.tsx`) covering spoilage timers, 9 food-safety screening rules, 500-portion split, `NO_FEASIBLE_FUNDED_ROUTE`, OTP/QR single-use hashing, and 30+ Hinglish/English WhatsApp utterances.
+  - Synthetic Jaipur pilot seed (`frontend/src/data/syntheticJaipurSeed.ts`) explicitly flagged `isSynthetic: true` (`[SYNTHETIC DEMO]`).
+
+### Phase 2 (Local-First Backend APIs & DB): In Progress
+- Building FastAPI + SQLAlchemy + Alembic models, RBAC/organisation scoping, safety screening, matching + OR-Tools routing, OTP/QR handover, simulated funding ledger, WhatsApp parser + optional Gemini adapter, and pytest tests.
 - **Started:** 2026-12-17
 - **Goals:**
   1. Research and document verified free-tier limits and trade-offs.
