@@ -96,6 +96,8 @@ interface AnnaSetuContextValue {
   createReceiverDemand: (demand: Omit<ReceiverDemand, "id" | "remainingPortions">) => ReceiverDemand;
   updateFridgeStock: (demandId: string, stockNote: string) => void;
   planDonationMatch: (batchId: string, idempotencyKey?: string) => MatchingPlanResult;
+  acceptAllocation: (allocationId: string) => void;
+  declineAllocation: (allocationId: string, reason?: string) => void;
   acceptJobOffer: (jobId: string) => void;
   cancelJobOfferAndReplan: (jobId: string, reason: string) => { replanned: boolean; message: string };
   verifyPickupOtp: (jobId: string, otpInput: string) => { ok: boolean; message: string };
@@ -123,63 +125,113 @@ interface AnnaSetuContextValue {
 }
 
 const AnnaSetuContext = createContext<AnnaSetuContextValue | null>(null);
+const STORAGE_KEY = "annasetu_local_state_v1";
+
+interface PersistedState {
+  locale?: Locale;
+  lowDataMode?: boolean;
+  activeRole?: UserRole;
+  currentUserEmail?: string;
+  organisations?: Organisation[];
+  demands?: ReceiverDemand[];
+  transports?: TransportPartner[];
+  funds?: SponsorFund[];
+  ledgerEntries?: LedgerEntry[];
+  batches?: DonationBatch[];
+  allocations?: AllocationRecord[];
+  jobs?: TransportJob[];
+  passportEvents?: PassportEvent[];
+  auditEvents?: AuditEvent[];
+  events?: WeddingEventPlan[];
+  safetyRules?: SafetyRuleConfig;
+  matchingWeights?: MatchingWeights;
+}
+
+function loadPersistedState(): PersistedState | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as PersistedState;
+  } catch {
+    return null;
+  }
+}
 
 export function AnnaSetuProvider({ children }: { children: ReactNode }) {
+  const saved = loadPersistedState();
   const [locale, setLocale] = useState<Locale>(
-    import.meta.env.VITE_DEFAULT_LOCALE === "hi" ? "hi" : "en"
+    saved?.locale ?? (import.meta.env.VITE_DEFAULT_LOCALE === "hi" ? "hi" : "en")
   );
-  const [lowDataMode, setLowDataMode] = useState(false);
-  const [activeRole, setActiveRole] = useState<UserRole>("donor");
-  const [currentUserEmail, setCurrentUserEmail] = useState("demo.operator@annasetu.invalid");
+  const [lowDataMode, setLowDataMode] = useState(saved?.lowDataMode ?? false);
+  const [activeRole, setActiveRole] = useState<UserRole>(saved?.activeRole ?? "donor");
+  const [currentUserEmail, setCurrentUserEmail] = useState(
+    saved?.currentUserEmail ?? "demo.operator@annasetu.invalid"
+  );
   const [backendHealth, setBackendHealth] = useState<HealthResponse | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
   const [healthLoading, setHealthLoading] = useState(true);
 
   const initialSeed = buildInitialJaipurSeed();
-  const [organisations, setOrganisations] = useState<Organisation[]>(initialSeed.organisations);
-  const [demands, setDemands] = useState<ReceiverDemand[]>(initialSeed.demands);
-  const [transports, setTransports] = useState<TransportPartner[]>(initialSeed.transports);
-  const [funds, setFunds] = useState<SponsorFund[]>(initialSeed.funds);
-  const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([
-    {
-      id: "led-init-1",
-      fundId: "fund-csr-1",
-      state: "AVAILABLE",
-      amountPaise: 150_000,
-      idempotencyKey: "seed-fund-csr-1",
-      note: "Initial simulated CSR hunger relief pledge [SYNTHETIC DEMO]",
-      actor: "Sponsor Portal Seed",
-      timestampIso: new Date().toISOString(),
-    },
-  ]);
-  const [batches, setBatches] = useState<DonationBatch[]>(initialSeed.batches);
-  const [allocations, setAllocations] = useState<AllocationRecord[]>([]);
-  const [jobs, setJobs] = useState<TransportJob[]>([]);
-  const [passportEvents, setPassportEvents] = useState<PassportEvent[]>([
-    {
-      id: "pe-seed-1",
-      batchId: "batch-500-demo",
-      eventType: "BATCH_SUBMITTED_AND_APPROVED",
-      actor: "Safety Lead [SYNTHETIC DEMO]",
-      summary: "500 veg portions verified under pilot rules; ready for matching split test.",
-      timestampIso: new Date().toISOString(),
-    },
-  ]);
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([
-    {
-      id: "aud-seed-1",
-      actor: "System Seed",
-      role: "admin",
-      action: "SEED_INITIALIZED",
-      entityType: "system",
-      entityId: "jaipur-demo",
-      detail: "Initialized synthetic Jaipur pilot dataset [SYNTHETIC DEMO].",
-      timestampIso: new Date().toISOString(),
-    },
-  ]);
-  const [events, setEvents] = useState<WeddingEventPlan[]>(initialSeed.events);
-  const [safetyRules, setSafetyRules] = useState<SafetyRuleConfig>(DEFAULT_SAFETY_RULES);
-  const [matchingWeights, setMatchingWeights] = useState<MatchingWeights>(DEFAULT_MATCHING_WEIGHTS);
+  const [organisations, setOrganisations] = useState<Organisation[]>(
+    saved?.organisations ?? initialSeed.organisations
+  );
+  const [demands, setDemands] = useState<ReceiverDemand[]>(
+    saved?.demands ?? initialSeed.demands
+  );
+  const [transports, setTransports] = useState<TransportPartner[]>(
+    saved?.transports ?? initialSeed.transports
+  );
+  const [funds, setFunds] = useState<SponsorFund[]>(saved?.funds ?? initialSeed.funds);
+  const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>(
+    saved?.ledgerEntries ?? [
+      {
+        id: "led-init-1",
+        fundId: "fund-csr-1",
+        state: "AVAILABLE",
+        amountPaise: 150_000,
+        idempotencyKey: "seed-fund-csr-1",
+        note: "Initial simulated CSR hunger relief pledge [SYNTHETIC DEMO]",
+        actor: "Sponsor Portal Seed",
+        timestampIso: new Date().toISOString(),
+      },
+    ]
+  );
+  const [batches, setBatches] = useState<DonationBatch[]>(saved?.batches ?? initialSeed.batches);
+  const [allocations, setAllocations] = useState<AllocationRecord[]>(saved?.allocations ?? []);
+  const [jobs, setJobs] = useState<TransportJob[]>(saved?.jobs ?? []);
+  const [passportEvents, setPassportEvents] = useState<PassportEvent[]>(
+    saved?.passportEvents ?? [
+      {
+        id: "pe-seed-1",
+        batchId: "batch-500-demo",
+        eventType: "BATCH_SUBMITTED_AND_APPROVED",
+        actor: "Safety Lead [SYNTHETIC DEMO]",
+        summary: "500 veg portions verified under pilot rules; ready for matching split test.",
+        timestampIso: new Date().toISOString(),
+      },
+    ]
+  );
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(
+    saved?.auditEvents ?? [
+      {
+        id: "aud-seed-1",
+        actor: "System Seed",
+        role: "admin",
+        action: "SEED_INITIALIZED",
+        entityType: "system",
+        entityId: "jaipur-demo",
+        detail: "Initialized synthetic Jaipur pilot dataset [SYNTHETIC DEMO].",
+        timestampIso: new Date().toISOString(),
+      },
+    ]
+  );
+  const [events, setEvents] = useState<WeddingEventPlan[]>(saved?.events ?? initialSeed.events);
+  const [safetyRules, setSafetyRules] = useState<SafetyRuleConfig>(
+    saved?.safetyRules ?? DEFAULT_SAFETY_RULES
+  );
+  const [matchingWeights, setMatchingWeights] = useState<MatchingWeights>(
+    saved?.matchingWeights ?? DEFAULT_MATCHING_WEIGHTS
+  );
   const [lastMatchPlan, setLastMatchPlan] = useState<MatchingPlanResult | null>(null);
   const [usedIdempotencyKeys, setUsedIdempotencyKeys] = useState<Record<string, MatchingPlanResult>>({});
 
@@ -235,7 +287,57 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
     void refreshBackendHealth();
   }, [refreshBackendHealth]);
 
+  useEffect(() => {
+    try {
+      const payload: PersistedState = {
+        locale,
+        lowDataMode,
+        activeRole,
+        currentUserEmail,
+        organisations,
+        demands,
+        transports,
+        funds,
+        ledgerEntries,
+        batches,
+        allocations,
+        jobs,
+        passportEvents,
+        auditEvents,
+        events,
+        safetyRules,
+        matchingWeights,
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota errors in private browsing
+    }
+  }, [
+    locale,
+    lowDataMode,
+    activeRole,
+    currentUserEmail,
+    organisations,
+    demands,
+    transports,
+    funds,
+    ledgerEntries,
+    batches,
+    allocations,
+    jobs,
+    passportEvents,
+    auditEvents,
+    events,
+    safetyRules,
+    matchingWeights,
+  ]);
+
   const resetDemoSeed = useCallback(() => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
     const fresh = buildInitialJaipurSeed();
     setOrganisations(fresh.organisations);
     setDemands(fresh.demands);
@@ -651,6 +753,74 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
     return plan;
   };
 
+  const acceptAllocation = (allocationId: string) => {
+    setAllocations((prev) =>
+      prev.map((a) => (a.id === allocationId ? { ...a, status: "ACCEPTED" } : a))
+    );
+    const alloc = allocations.find((a) => a.id === allocationId);
+    if (alloc) {
+      appendPassport(
+        alloc.batchId,
+        "RECEIVER_ACCEPTED",
+        alloc.receiverName,
+        `Receiver confirmed capacity and accepted ${alloc.allocatedPortions} portions.`
+      );
+    }
+  };
+
+  const declineAllocation = (allocationId: string, reason = "Receiver capacity changed") => {
+    const alloc = allocations.find((a) => a.id === allocationId);
+    if (!alloc || alloc.status === "DELIVERED") return;
+    setAllocations((prev) =>
+      prev.map((a) => (a.id === allocationId ? { ...a, status: "REJECTED" } : a))
+    );
+    setBatches((prev) =>
+      prev.map((b) =>
+        b.id === alloc.batchId
+          ? {
+              ...b,
+              remainingPortions: Math.min(b.totalPortions, b.remainingPortions + alloc.allocatedPortions),
+              status: "ELIGIBLE",
+            }
+          : b
+      )
+    );
+    setDemands((prev) =>
+      prev.map((d) =>
+        d.id === alloc.demandId
+          ? { ...d, remainingPortions: Math.min(d.requiredPortions, d.remainingPortions + alloc.allocatedPortions) }
+          : d
+      )
+    );
+    const linkedJob = jobs.find((j) => j.allocationId === allocationId && j.status !== "DELIVERED");
+    if (linkedJob && linkedJob.estimatedCostPaise > 0) {
+      setFunds((prev) =>
+        prev.map((f, idx) =>
+          idx === 0
+            ? {
+                ...f,
+                availablePaise: f.availablePaise + linkedJob.estimatedCostPaise,
+                reservedPaise: Math.max(0, f.reservedPaise - linkedJob.estimatedCostPaise),
+              }
+            : f
+        )
+      );
+    }
+    if (linkedJob) {
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.id === linkedJob.id ? { ...j, status: "CANCELLED" as const, cancellationReason: reason } : j
+        )
+      );
+    }
+    appendPassport(
+      alloc.batchId,
+      "RECEIVER_DECLINED_RELEASED",
+      alloc.receiverName,
+      `Declined (${reason}). Released ${alloc.allocatedPortions} portions back for replanning.`
+    );
+  };
+
   const acceptJobOffer = (jobId: string) => {
     setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, status: "ACCEPTED" } : j)));
     const job = jobs.find((j) => j.id === jobId);
@@ -1053,6 +1223,8 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
         createReceiverDemand,
         updateFridgeStock,
         planDonationMatch,
+        acceptAllocation,
+        declineAllocation,
         acceptJobOffer,
         cancelJobOfferAndReplan,
         verifyPickupOtp,

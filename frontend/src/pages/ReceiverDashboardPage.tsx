@@ -11,6 +11,8 @@ export function ReceiverDashboardPage() {
     allocations,
     createReceiverDemand,
     updateFridgeStock,
+    acceptAllocation,
+    declineAllocation,
     acknowledgeRecall,
   } = useAnnaSetu();
 
@@ -187,6 +189,24 @@ export function ReceiverDashboardPage() {
                       Allocated: <strong>{a.allocatedPortions}</strong> · Delivered:{" "}
                       <strong>{a.deliveredPortions}</strong> · Score: {a.score}
                     </p>
+                    {a.status === "RESERVED" && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => acceptAllocation(a.id)}
+                          className="min-h-[36px] rounded-lg bg-brand-800 px-3 text-xs font-bold text-white"
+                        >
+                          Accept Allocation
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => declineAllocation(a.id, "Capacity full / declined")}
+                          className="min-h-[36px] rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-bold text-red-900"
+                        >
+                          Decline &amp; Release
+                        </button>
+                      </div>
+                    )}
                     {a.status === "HELD" && (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-50 p-2.5 text-red-900">
                         <span className="flex items-center gap-1.5 font-bold">

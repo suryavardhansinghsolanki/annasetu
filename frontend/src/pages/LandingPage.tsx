@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -19,6 +20,7 @@ import { TRANSLATIONS } from "../i18n/translations";
 export function LandingPage() {
   const { locale, backendHealth, healthLoading, refreshBackendHealth, resetDemoSeed } =
     useAnnaSetu();
+  const [resetToast, setResetToast] = useState(false);
   const t = TRANSLATIONS[locale];
 
   const healthCardState = healthLoading
@@ -125,10 +127,14 @@ export function LandingPage() {
             </Link>
             <button
               type="button"
-              onClick={resetDemoSeed}
+              onClick={() => {
+                resetDemoSeed();
+                setResetToast(true);
+                window.setTimeout(() => setResetToast(false), 3000);
+              }}
               className="inline-flex min-h-[44px] items-center rounded-xl border border-white/25 px-4 py-2.5 text-sm font-medium text-emerald-100 hover:bg-white/10"
             >
-              Reset Synthetic Jaipur Seed
+              {resetToast ? "Jaipur Demo Seed Reset!" : "Reset Synthetic Jaipur Seed"}
             </button>
           </div>
         </section>

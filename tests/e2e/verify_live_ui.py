@@ -135,10 +135,25 @@ def main() -> int:
             page.get_by_role("button", name="Cancel & Auto-Replan").first.click()
             page.get_by_text("Cancelled old offer and reassigned cleanly").wait_for(timeout=5000)
 
-            # 4. Navigate via SPA nav to Passport -> verify timeline & export button
+            # 4. Navigate via SPA nav to Passport -> verify timeline, OTP/QR single-use & reload persistence
             page.locator("header nav").get_by_role("link", name="Passport").click()
             page.get_by_text("Append-Only Digital Food Passport Timeline").wait_for(timeout=5000)
             page.get_by_text("DRIVER_CANCELLED_REPLANNED").first.wait_for(timeout=5000)
+
+            # Verify browser refresh (F5) preserves local state cleanly
+            page.reload(wait_until="networkidle")
+            page.get_by_text("DRIVER_CANCELLED_REPLANNED").first.wait_for(timeout=5000)
+
+            # Verify single-use Pickup OTP + Replay Denial
+            page.get_by_role("button", name="Fill Demo OTP").first.click()
+            page.get_by_role("button", name="Verify Pickup").first.click()
+            page.get_by_text("Pickup OTP verified & consumed").wait_for(timeout=5000)
+            page.get_by_role("button", name="Verify Pickup").first.click()
+            page.get_by_text("409 REPLAY DENIED").wait_for(timeout=5000)
+
+            # Verify browser Back navigation works smoothly
+            page.go_back(wait_until="networkidle")
+            assert "/volunteer" in page.url
 
             # 5. WhatsApp Hinglish Assistant missing cooked time prompt
             page.locator("header nav").get_by_role("link", name="WhatsApp").click()

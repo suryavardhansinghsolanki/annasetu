@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Download, PackagePlus, Sparkles, Upload } from "lucide-react";
 import { SeoHead } from "../components/SeoHead";
 import { SpoilageTimerBadge } from "../components/SpoilageTimerBadge";
@@ -401,9 +402,12 @@ export function DonorDashboardPage() {
             </form>
 
             {submitFeedback && (
-              <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-950">
-                {submitFeedback}
-              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-950">
+                <span>{submitFeedback}</span>
+                <Link to="/safety" className="font-bold text-brand-900 underline">
+                  Go to Safety Queue →
+                </Link>
+              </div>
             )}
           </section>
 
@@ -443,6 +447,22 @@ export function DonorDashboardPage() {
               <p className="text-xs text-stone-600">
                 Confirmed delivered meals: <strong>{confirmedMealsForDonor}</strong>. Section 80G excludes in-kind food donations.
               </p>
+              <div className="rounded-xl bg-stone-50 p-2.5 text-[11px] text-stone-700 space-y-1">
+                <strong className="block text-stone-900">Surplus Analytics by Category</strong>
+                {(["COOKED_STAPLES", "HIGH_RISK_COOKED", "BAKERY_DRY", "PACKAGED_SEALED"] as const).map(
+                  (cat) => {
+                    const count = batches
+                      .filter((b) => b.category === cat)
+                      .reduce((s, b) => s + b.totalPortions, 0);
+                    return (
+                      <div key={cat} className="flex justify-between">
+                        <span>{cat}</span>
+                        <strong>{count} portions</strong>
+                      </div>
+                    );
+                  }
+                )}
+              </div>
               <button
                 type="button"
                 onClick={exportStatement}

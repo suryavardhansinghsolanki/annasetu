@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import QRCode from "qrcode";
 import { CheckCircle2, FileText, KeyRound, QrCode } from "lucide-react";
@@ -26,8 +26,14 @@ export function PassportHandoverPage() {
   const [qrDataUrls, setQrDataUrls] = useState<Record<string, string>>({});
 
   const batch = batches.find((b) => b.id === selectedBatchId) ?? batches[0];
-  const batchJobs = jobs.filter((j) => j.batchId === batch?.id);
-  const batchEvents = passportEvents.filter((e) => e.batchId === batch?.id);
+  const batchJobs = useMemo(
+    () => jobs.filter((j) => j.batchId === batch?.id && j.status !== "CANCELLED"),
+    [jobs, batch?.id]
+  );
+  const batchEvents = useMemo(
+    () => passportEvents.filter((e) => e.batchId === batch?.id),
+    [passportEvents, batch?.id]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -157,7 +163,7 @@ export function PassportHandoverPage() {
                           Demo OTP: <strong>{job.pickupOtpDisplay}</strong> ({job.pickupOtpUsed ? "USED" : "UNUSED"})
                         </span>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <input
                           type="text"
                           value={otpInputs[job.id] ?? ""}
@@ -167,6 +173,17 @@ export function PassportHandoverPage() {
                           placeholder="Enter 4-digit OTP"
                           className="min-h-[40px] flex-1 rounded-lg border border-stone-300 bg-white px-2.5"
                         />
+                        {job.pickupOtpDisplay && !job.pickupOtpUsed && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOtpInputs((p) => ({ ...p, [job.id]: job.pickupOtpDisplay ?? "" }))
+                            }
+                            className="min-h-[40px] rounded-lg border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700"
+                          >
+                            Fill Demo OTP
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -187,9 +204,22 @@ export function PassportHandoverPage() {
                           <CheckCircle2 className="h-4 w-4 text-brand-800" aria-hidden="true" />
                           2. Delivery QR &amp; Actual Quantity
                         </span>
-                        <span className="font-mono text-[11px] text-stone-700">
-                          Token: {job.deliveryQrToken} ({job.deliveryQrUsed ? "USED" : "UNUSED"})
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] text-stone-700">
+                            Token: {job.deliveryQrToken} ({job.deliveryQrUsed ? "USED" : "UNUSED"})
+                          </span>
+                          {!job.deliveryQrUsed && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setQrInputs((p) => ({ ...p, [job.id]: job.deliveryQrToken }))
+                              }
+                              className="min-h-[30px] rounded-lg border border-stone-300 bg-white px-2 text-[11px] font-semibold text-stone-700"
+                            >
+                              Fill Demo QR
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       {qrDataUrls[job.id] && (

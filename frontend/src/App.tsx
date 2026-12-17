@@ -1,5 +1,5 @@
-import { Suspense, lazy } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Suspense, lazy, useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { AnnaSetuProvider } from "./context/AnnaSetuContext";
 import { LandingPage } from "./pages/LandingPage";
@@ -45,9 +45,18 @@ const WhatsAppAssistantPage = lazy(() =>
   import("./pages/WhatsAppAssistantPage").then((m) => ({ default: m.WhatsAppAssistantPage }))
 );
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
+  return null;
+}
+
 export function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <ScrollToTop />
       <AnnaSetuProvider>
         <Layout>
           <Suspense
