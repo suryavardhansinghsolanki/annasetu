@@ -363,3 +363,4 @@ export function Layout({ children }: { children: ReactNode }) {
     </div>
   );
 }
+import "./workspace.css";

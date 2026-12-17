@@ -1,0 +1,209 @@
+.workspace {
+  font-size: 0.925rem;
+}
+.workspace h1 small {
+  display: block;
+  letter-spacing: 0;
+  font:
+    500 0.8rem/1.5 Inter,
+    Devanagari,
+    sans-serif;
+  margin-top: 8px;
+}
+.page-head p {
+  font-size: 0.925rem;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.page-head {
+  margin-bottom: 4px;
+}
+.workspace .card.stack {
+  align-content: start;
+}
+.workspace .text-xs {
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+.workspace .text-sm {
+  font-size: 0.91rem;
+  line-height: 1.55;
+}
+.workspace :is(h2, h3) svg,
+.workspace .card :is(h2, h3) + svg {
+  color: var(--link);
+}
+.workspace button:not(.btn, .leaflet-control-zoom-in, .leaflet-control-zoom-out) {
+  min-height: 44px;
+}
+.workspace button:not(.btn)[class*="rounded"],
+.workspace .actions a[class*="rounded"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.45;
+  padding: 10px 14px;
+  font-size: 0.855rem;
+  font-weight: 630;
+  min-height: 44px;
+}
+.workspace button:not(.btn)[class*="rounded"]:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.workspace label {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.workspace :is(input[type="checkbox"], input[type="radio"]) {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+.workspace .flex:not(.flex-col) {
+  flex-wrap: wrap;
+}
+.workspace .card .flex:has(> svg:first-child) {
+  flex-wrap: nowrap;
+}
+.workspace .card .grid:has(> label) {
+  gap: 16px;
+}
+.workspace .card .grid > label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+.workspace .card .grid > label:has(input[type="checkbox"], input[type="file"], input[type="radio"]) {
+  flex-direction: row;
+  justify-content: flex-start;
+}
+.workspace option {
+  background: var(--surface);
+  color: var(--ink);
+}
+.workspace pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.tint {
+  background: var(--soft);
+}
+.paper {
+  background: var(--surface);
+}
+.subdued {
+  color: var(--muted);
+}
+.border-soft {
+  border-color: var(--line);
+}
+.color-success {
+  color: var(--success);
+}
+.color-warning {
+  color: var(--warning);
+}
+.color-danger {
+  color: var(--danger);
+}
+.color-info {
+  color: var(--info);
+}
+.tint-success {
+  background: var(--mint);
+}
+.tint-warning {
+  background: var(--sand);
+}
+.tint-danger {
+  background: var(--rose);
+}
+.tint-info {
+  background: var(--blue);
+}
+.action-fill {
+  background: var(--action);
+  color: white;
+}
+.action-fill:hover {
+  background: #196b41;
+}
+.workspace .stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 18px;
+}
+.stat .stamp {
+  grid-row: 1/3;
+  grid-column: 2;
+}
+.stat small {
+  grid-column: 1/-1;
+  font-size: 0.77rem;
+}
+.workspace .stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+}
+.workspace .switch-tabs {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  gap: 4px;
+  padding: 5px;
+}
+.workspace .switch-tabs [aria-pressed="true"] {
+  box-shadow: none;
+  background: var(--mint);
+}
+.workspace .switch-tabs button {
+  min-width: min-content;
+}
+.workspace .card .btn.primary svg {
+  color: inherit;
+}
+@media (max-width: 1120px) {
+  .workspace .stats:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .workspace .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace .stat {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 14px;
+  }
+  .workspace .switch-tabs button {
+    flex: 1 1 auto;
+    padding: 6px 8px;
+    font-size: 0.83rem;
+  }
+  .page-head p {
+    font-size: 0.875rem;
+  }
+  .workspace .stat:only-child,
+  .workspace .stat:nth-child(3):last-child {
+    grid-column: 1/-1;
+  }
+  .workspace .stat:nth-child(3):last-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .workspace .card .grid:has(> label) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
