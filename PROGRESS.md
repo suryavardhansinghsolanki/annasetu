@@ -15,8 +15,15 @@
   - Deterministic TypeScript domain engines (`frontend/src/lib/engines.ts`) and Vitest unit tests (`frontend/src/lib/engines.test.ts`, `frontend/src/App.test.tsx`) covering spoilage timers, 9 food-safety screening rules, 500-portion split, `NO_FEASIBLE_FUNDED_ROUTE`, OTP/QR single-use hashing, and 30+ Hinglish/English WhatsApp utterances.
   - Synthetic Jaipur pilot seed (`frontend/src/data/syntheticJaipurSeed.ts`) explicitly flagged `isSynthetic: true` (`[SYNTHETIC DEMO]`).
 
-### Phase 2 (Local-First Backend APIs & DB): In Progress
-- Building FastAPI + SQLAlchemy + Alembic models, RBAC/organisation scoping, safety screening, matching + OR-Tools routing, OTP/QR handover, simulated funding ledger, WhatsApp parser + optional Gemini adapter, and pytest tests.
+### Phase 2 (Local-First Backend APIs & DB): Complete (Code Written — Pending Python/Pytest Run)
+- **Completed:**
+  - Full canonical SQLAlchemy 2 schema (`api/app/db/models.py`) + Alembic migration (`db/migrations/versions/20261218_0002_full_core_schema.py`) + idempotent Jaipur synthetic seed (`db/seed/jaipur_seed.py`).
+  - Hardened JWT + HMAC-SHA256 OTP/QR token hashing + RBAC/organisation scope + rate limiting (`api/app/core/auth.py`), Resend/mock OTP adapter (`api/app/services/otp.py`), magic-byte image validation & signed URLs (`api/app/services/storage.py`).
+  - Core services: 9-rule food safety screening & spoilage timer (`screening.py`), Google OR-Tools + greedy fallback multi-pickup routing + OSRM cache (`routing.py`), atomic constraint-first matching (`matching.py`), single-use OTP/QR handover (`handover.py`), simulated paise ledger (`funding.py`), Hinglish/English WhatsApp parser + optional Gemini Flash adapter (`whatsapp.py`).
+  - Full `/api/v1` REST routers (`auth.py`, `donations.py`, `demands.py`, `jobs.py`, `platform.py`) and comprehensive acceptance test suite (`tests/api/test_acceptance_matrix.py`, `tests/e2e/full-flows.spec.ts`, `docs/DEMO_SCRIPT.md`).
+
+### Phase 3 (Local QA Verification & Final Deployment): Pending Local Python/Node Installation
+- Waiting for **Python 3.12+** and **Node.js 22 LTS** installation on this machine to execute `ruff`, `mypy`, `pytest`, `eslint`, `tsc`, `vitest`, `playwright` (desktop + 360px mobile), export `openapi.json`, and then proceed to final live deployment.
 - **Started:** 2026-12-17
 - **Goals:**
   1. Research and document verified free-tier limits and trade-offs.

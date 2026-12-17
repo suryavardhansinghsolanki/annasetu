@@ -62,6 +62,7 @@ interface AnnaSetuContextValue {
   setCurrentUserEmail: (email: string) => void;
   backendHealth: HealthResponse | null;
   backendConnected: boolean;
+  healthLoading: boolean;
   refreshBackendHealth: () => Promise<void>;
 
   organisations: Organisation[];
@@ -132,6 +133,7 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
   const [currentUserEmail, setCurrentUserEmail] = useState("demo.operator@annasetu.invalid");
   const [backendHealth, setBackendHealth] = useState<HealthResponse | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
+  const [healthLoading, setHealthLoading] = useState(true);
 
   const initialSeed = buildInitialJaipurSeed();
   const [organisations, setOrganisations] = useState<Organisation[]>(initialSeed.organisations);
@@ -213,12 +215,15 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
   );
 
   const refreshBackendHealth = useCallback(async () => {
+    setHealthLoading(true);
     try {
       const data = await fetchHealthStatus();
       setBackendHealth(data);
       setBackendConnected(data.database.connected);
     } catch {
       setBackendConnected(false);
+    } finally {
+      setHealthLoading(false);
     }
   }, []);
 
@@ -1021,6 +1026,7 @@ export function AnnaSetuProvider({ children }: { children: ReactNode }) {
         setCurrentUserEmail,
         backendHealth,
         backendConnected,
+        healthLoading,
         refreshBackendHealth,
         organisations,
         demands,

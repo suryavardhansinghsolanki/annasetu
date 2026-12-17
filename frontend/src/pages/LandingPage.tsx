@@ -17,14 +17,14 @@ import { useAnnaSetu } from "../context/AnnaSetuContext";
 import { TRANSLATIONS } from "../i18n/translations";
 
 export function LandingPage() {
-  const { locale, backendHealth, backendConnected, refreshBackendHealth, resetDemoSeed } =
+  const { locale, backendHealth, healthLoading, refreshBackendHealth, resetDemoSeed } =
     useAnnaSetu();
   const t = TRANSLATIONS[locale];
 
-  const healthCardState = backendHealth
-    ? { kind: "loaded" as const, data: backendHealth }
-    : backendConnected
-      ? { kind: "loading" as const, slowWake: false }
+  const healthCardState = healthLoading
+    ? { kind: "loading" as const, slowWake: false }
+    : backendHealth
+      ? { kind: "loaded" as const, data: backendHealth }
       : {
           kind: "error" as const,
           message:

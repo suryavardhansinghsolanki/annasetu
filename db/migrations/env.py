@@ -17,6 +17,7 @@ if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
 
 from app.core.config import get_settings  # noqa: E402
+from app.db import models as _models  # noqa: E402, F401
 from app.db.base import Base  # noqa: E402
 
 config = context.config
