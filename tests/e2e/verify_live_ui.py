@@ -198,6 +198,7 @@ def main() -> int:
             page.get_by_role("button", name="Switch / Logout").click()
             page.get_by_role("button", name="Receiver / NGO / Shelter").click()
             page.get_by_text("Post Receiver / Shelter Demand").wait_for(timeout=5000)
+            page.wait_for_load_state("networkidle", timeout=5000)
             assert page.locator("header nav").get_by_role("link", name="Admin").count() == 0
             assert page.locator("header nav").get_by_role("link", name="Donor").count() == 0
             page.goto("http://127.0.0.1:4173/admin", wait_until="domcontentloaded")
