@@ -1,13 +1,21 @@
 # PROGRESS.md — AnnaSetu Build Log
 
 ## Current Status
-- **Active Phase:** Phase 6 Production Readiness Complete (Zero-Demo Prod Mode, Supabase Storage, Resend OTP, Pooler Fix, Render/Vercel Manifests) — Waiting on user push & cloud deploy steps (`docs/DEPLOY_GO_LIVE.md`) before Phase 7 live verification
+- **Active Phase:** Phase 7 Live Verification & Handoff (Live API + Vercel Deployed; Render `CORS_ORIGINS` Update + UptimeRobot Required)
 - **Last Updated:** 2026-12-18
-- **Next Gate:** Push `main` to GitHub, follow `docs/DEPLOY_GO_LIVE.md` to deploy Render + Vercel + Supabase + Resend, and share the live URLs + reply `next phase`.
+- **Live URLs:** Frontend `https://annasetu-azure.vercel.app` | API `https://annasetu-api-zdby.onrender.com`
 
 ---
 
 ## Phase Log
+
+### Phase 7 (Live Verification & Handoff): Verified Live API & Frontend + Handoff Guides
+- **Implemented:**
+  1. Added reproducible live smoke verifier `tests/e2e/verify_deployed_live.py` (supports unauthenticated public checks + authenticated `LIVE_ADMIN_EMAIL`/`LIVE_ADMIN_PASSWORD` flow).
+  2. Created `docs/USER_GUIDE_AND_HANDOFF.md` with role-by-role user guides (Admin, Donor, Safety Reviewer, Receiver, Volunteer), click-by-click **UptimeRobot** monitor steps (5-min ping keeping Render + Supabase warm), and optional custom `.com` DNS + Resend domain verification instructions.
+- **Live Check Findings:**
+  - **Passed Live:** `https://annasetu-api-zdby.onrender.com/health` returned `200` (`environment="production"`, `dialect="postgresql"`, `postgis="3.3"`, security headers present); `/auth/demo-accounts` returned `{"demo_enabled": false, "accounts": []}`; `/auth/demo-login` returned `403`; `/api/v1/impact/public` returned real zero counts (no synthetic seed); `https://annasetu-azure.vercel.app/` rendered live title and H1.
+  - **Defect Found Requiring Dashboard Update:** Requests with `Origin: https://annasetu-azure.vercel.app` to `annasetu-api-zdby.onrender.com` returned `Access-Control-Allow-Origin: None` (`CORS_ORIGINS` on Render needs `https://annasetu-azure.vercel.app`). Subsequent automated Vercel mobile loop hit intermittent sandbox `ERR_CONNECTION_TIMED_OUT`.
 
 ### Phase 6 (Go Live Preparation & Real-Data Production Mode): Code Complete & Verified
 - **Implemented:**
