@@ -167,6 +167,9 @@
   font-size: 0.875rem;
   min-height: 44px;
 }
+.shortcut:after {
+  content: "Ctrl K";
+}
 .finder kbd {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -343,6 +346,14 @@
   .profile > svg,
   .finder span {
     display: none;
+  }
+  .finder span {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .profile {
     padding-left: 8px;

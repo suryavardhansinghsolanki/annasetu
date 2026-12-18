@@ -23,7 +23,7 @@ export function RoleGuard({ children }: { children: ReactNode }) {
     ) {
       return (
         <section className="mx-auto max-w-xl card stack">
-          <div className="flex items-center gap-2.5 text-amber-950">
+          <div className="flex items-center gap-2.5 color-warning">
             <Clock className="h-6 w-6 shrink-0" aria-hidden="true" />
             <h1 className="text-lg font-bold">
               {approvalStatus === "SUSPENDED" || approvalStatus === "REJECTED"
@@ -61,7 +61,7 @@ export function RoleGuard({ children }: { children: ReactNode }) {
   if (!isAuthenticated) {
     return (
       <section className="mx-auto max-w-3xl card stack">
-        <div className="flex items-center gap-2.5 text-brand-900">
+        <div className="flex items-center gap-2.5 color-success">
           <Lock className="h-5 w-5" aria-hidden="true" />
           <h1 className="text-lg font-bold">Sign in to continue</h1>
         </div>
@@ -82,7 +82,7 @@ export function RoleGuard({ children }: { children: ReactNode }) {
 
   return (
     <section className="mx-auto max-w-xl card stack">
-      <div className="flex items-center gap-2.5 text-red-900">
+      <div className="flex items-center gap-2.5 color-danger">
         <ShieldAlert className="h-6 w-6 shrink-0" aria-hidden="true" />
         <h1 className="text-lg font-bold">403 — Access Restricted for Role: {activeRole}</h1>
       </div>

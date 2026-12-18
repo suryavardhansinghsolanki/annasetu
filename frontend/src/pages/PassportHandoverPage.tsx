@@ -70,7 +70,8 @@ export function PassportHandoverPage() {
         try {
           next[job.id] = await QRCode.toDataURL(job.deliveryQrToken, { width: 140, margin: 1 });
         } catch {
-          // Ignore QR generation error in constrained test runners
+          if (!cancelled)
+            setHandoverFeedback("QR generation failed. Enter the delivery token manually.");
         }
       }
       if (!cancelled) setQrDataUrls(next);
@@ -145,7 +146,7 @@ export function PassportHandoverPage() {
             ) : (
               scopedBatches.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.code} — {b.foodName} ({b.status})
+                  {b.code} · {b.status.replaceAll("_", " ")}
                 </option>
               ))
             )}

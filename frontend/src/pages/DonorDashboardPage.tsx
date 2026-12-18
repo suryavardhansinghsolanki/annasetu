@@ -475,8 +475,8 @@ export function DonorDashboardPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-semibold">
                   Handling History *
-                  <input
-                    type="text"
+                  <textarea
+                    rows={3}
                     required
                     value={handlingHistory}
                     onChange={(e) => setHandlingHistory(e.target.value)}
@@ -498,7 +498,7 @@ export function DonorDashboardPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="relative flex min-h-[44px] cursor-pointer items-center gap-2 overflow-hidden rounded-xl border border-dashed border-soft tint px-3 py-2 text-xs font-semibold">
                   <Upload className="h-4 w-4 color-success" aria-hidden="true" />
-                  <span className="truncate">Evidence Photo: {photoName || "Upload JPEG/PNG"}</span>
+                  <span>Evidence Photo: {photoName || "Upload JPEG/PNG"}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"

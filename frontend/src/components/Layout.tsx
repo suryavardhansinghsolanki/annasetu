@@ -164,12 +164,12 @@ export function Layout({ children }: { children: ReactNode }) {
             <nav aria-label="Main navigation">{groups(compact)}</nav>
             <button
               className="rail-end"
-              aria-label="Switch / Logout"
+              aria-label={t("Switch / Logout", "लॉग आउट")}
               onClick={signOut}
               title="Switch / Logout"
             >
               <LogOut size={19} />
-              {!compact && t("Log out", "लॉग आउट")}
+              {!compact && t("Logout", "लॉग आउट")}
             </button>
           </div>
           <div className="topbar">
@@ -184,10 +184,14 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link className="mini-logo" to={home} aria-label="Dashboard">
               <House />
             </Link>
-            <button className="finder" aria-label="Search pages" onClick={() => setPanel("search")}>
+            <button
+              className="finder"
+              aria-keyshortcuts="Control+k Meta+k"
+              onClick={() => setPanel("search")}
+            >
               <Search size={18} />
               <span>{t("Search pages", "पेज खोजें")}</span>
-              <kbd>Ctrl K</kbd>
+              <kbd aria-hidden className="shortcut" />
             </button>
             <div className="bar-actions">
               <Preferences />
@@ -197,9 +201,9 @@ export function Layout({ children }: { children: ReactNode }) {
               <button
                 className="profile"
                 onClick={() => setPanel("profile")}
-                aria-label="Profile and settings"
                 aria-expanded={panel === "profile"}
               >
+                <i className="sr-only">{t("Profile and settings", "प्रोफ़ाइल और सेटिंग्स")}</i>
                 <b>
                   {currentUserName
                     .split(" ")

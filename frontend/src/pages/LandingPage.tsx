@@ -131,7 +131,7 @@ export function LandingPage() {
     <>
       <SeoHead
         title="AnnaSetu — Hyperlocal Surplus Food Rescue & Safe Redistribution Network"
-        description="Coordinate surplus food from weddings, hotels, and cafeterias to verified shelters inside safe spoilage windows with OTP/QR handover and Digital Food Passports."
+        description="AnnaSetu connects kitchens and volunteers with verified shelters in Jaipur. Coordinate food rescue, verify handovers and track each donation."
         path="/"
         indexable={true}
       />

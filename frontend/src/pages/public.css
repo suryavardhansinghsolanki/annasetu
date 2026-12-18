@@ -28,7 +28,7 @@
   padding: 24px 0;
 }
 .welcome h1 {
-  font-size: clamp(2.7rem, 5vw, 5rem);
+  font-size: clamp(2.5rem, 4.15vw, 4.3rem);
   line-height: 1.04;
   letter-spacing: -0.052em;
   text-wrap: balance;
@@ -162,7 +162,7 @@
     grid-template-columns: 1fr;
   }
   .welcome h1 {
-    font-size: clamp(2.5rem, 7.4vw, 3.75rem);
+    font-size: clamp(1.95rem, 8.7vw, 3.6rem);
   }
   .public-page .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

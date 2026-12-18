@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi.testclient import TestClient
-from sqlalchemy import select
-
 from app.core.config import Settings
 from app.db.base import Base
 from app.db.models import AuditEvent, Organisation, User
 from app.main import create_app
+from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 
 def test_admin_self_signup_and_sponsor_role_rejected(client: TestClient) -> None:
@@ -306,3 +305,58 @@ def test_admin_bootstrap_and_demo_disabled_in_production() -> None:
         assert len(admins) == 2
         assert all(isinstance(a.id, uuid.UUID) for a in admins)
         assert session.execute(select(Organisation)).first() is None
+
+
+def test_signup_requires_email_verification_and_resend_invalidates_old_otp(
+    client: TestClient,
+) -> None:
+    signup_resp = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "full_name": "Jaipur Caterer",
+            "email": "new.caterer@annasetu.test",
+            "password": "StrongPassword!123",
+            "role": "donor",
+            "organisation_name": "Jaipur Royal Kitchen",
+            "address": "MI Road, Jaipur",
+        },
+    )
+    assert signup_resp.status_code == 201
+    first_otp = signup_resp.json()["mock_otp_preview"]
+
+    # Login before email verification must be blocked with 403 EMAIL_NOT_VERIFIED
+    unverified_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "new.caterer@annasetu.test", "password": "StrongPassword!123"},
+    )
+    assert unverified_login.status_code == 403
+    assert unverified_login.json()["code"] == "EMAIL_NOT_VERIFIED"
+
+    # Resend OTP issues a fresh code and invalidates the older one
+    resend_resp = client.post(
+        "/api/v1/auth/verify-email/resend",
+        json={"email": "new.caterer@annasetu.test"},
+    )
+    assert resend_resp.status_code == 200
+    second_otp = resend_resp.json()["mock_otp_preview"]
+
+    old_verify = client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": "new.caterer@annasetu.test", "otp_code": first_otp},
+    )
+    assert old_verify.status_code == 401
+
+    new_verify = client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": "new.caterer@annasetu.test", "otp_code": second_otp},
+    )
+    assert new_verify.status_code == 200
+    assert new_verify.json()["user"]["email_verified"] is True
+
+    # Password login succeeds after email verification
+    verified_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "new.caterer@annasetu.test", "password": "StrongPassword!123"},
+    )
+    assert verified_login.status_code == 200
+

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, MessageCircle, Send } from "lucide-react";
 import { Card, Toast } from "../components/ui";
 import { SeoHead } from "../components/SeoHead";
@@ -23,6 +23,10 @@ export function WhatsAppAssistantPage() {
       timestampIso: new Date().toISOString(),
     },
   ]);
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages]);
   const [inputText, setInputText] = useState("");
   const [draft, setDraft] = useState<WhatsAppParsedDraft>(() => parseWhatsAppMessage(""));
   const [createdBatchMsg, setCreatedBatchMsg] = useState<string | null>(null);
@@ -111,7 +115,12 @@ export function WhatsAppAssistantPage() {
               <MessageCircle />
               Conversation
             </h2>
-            <div className="chat-log space-y-2.5 overflow-y-auto rounded-xl border border-soft tint p-3 max-h-[340px]">
+            <div
+              ref={log}
+              role="log"
+              aria-label="Donation chat"
+              className="chat-log space-y-2.5 overflow-y-auto rounded-xl border border-soft tint p-3 max-h-[340px]"
+            >
               {messages.map((m) => (
                 <div
                   key={m.id}
@@ -207,7 +216,7 @@ export function WhatsAppAssistantPage() {
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>
                 {draft.missingFields.length > 0
-                  ? `Still needed · ${draft.missingFields.join(", ")}`
+                  ? `Still needed · ${draft.missingFields.map((s) => s.replaceAll("_", " ").toLowerCase()).join(", ")}`
                   : "Confirm & Create Donation Batch"}
               </span>
             </button>

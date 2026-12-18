@@ -20,6 +20,7 @@ import {
   forgotPasswordRequest,
   loginWithPassword,
   requestLoginOtp,
+  resendVerificationOtp,
   resetPasswordWithOtp,
   signupAccount,
   verifyEmailOtp,
@@ -187,7 +188,7 @@ export function AuthOnboardingPage() {
     emailVerified,
     locale,
     applyAuthUser,
-
+    demoEnabled,
     logout,
   } = useAnnaSetu();
   const navigate = useNavigate();
@@ -303,6 +304,7 @@ export function AuthOnboardingPage() {
         service_area: signupRole === "volunteer" ? serviceArea : undefined,
       });
       setPendingVerifyEmail(signupEmail.trim().toLowerCase());
+      setSeconds(60);
       setVerifyMockPreview(res.mock_otp_preview ?? null);
       setAuthMsg(res.message);
     } catch (err) {
@@ -325,6 +327,28 @@ export function AuthOnboardingPage() {
       navigate(getDefaultHomeForRole(res.user.role));
     } catch (err) {
       setAuthError(err instanceof ApiClientError ? err.message : "Email verification failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendVerifyEmail = async () => {
+    if (!pendingVerifyEmail) return;
+    setAuthError(null);
+    setAuthMsg(null);
+    setSubmitting(true);
+    try {
+      const res = await resendVerificationOtp(pendingVerifyEmail);
+      setSeconds(60);
+      setVerifyCode("");
+      setVerifyMockPreview(res.mock_otp_preview ?? null);
+      if (res.delivered) {
+        setAuthMsg(res.message);
+      } else {
+        setAuthError(res.message);
+      }
+    } catch (err) {
+      setAuthError(err instanceof ApiClientError ? err.message : "Could not resend verification code.");
     } finally {
       setSubmitting(false);
     }
@@ -385,7 +409,11 @@ export function AuthOnboardingPage() {
   const email = login ? loginEmail : forgot ? forgotEmail : pendingVerifyEmail || signupEmail;
   const setEmail = login ? setLoginEmail : forgot ? setForgotEmail : setSignupEmail;
   const preview = verifying ? verifyMockPreview : forgot ? resetMockOtp : loginMockOtp;
-  const send = forgot ? handleForgotPassword : handleRequestLoginOtp;
+  const send = verifying
+    ? handleResendVerifyEmail
+    : forgot
+      ? handleForgotPassword
+      : handleRequestLoginOtp;
   const change = (v: AuthTab) => {
     setTab(v);
     setAuthError(null);
@@ -412,14 +440,17 @@ export function AuthOnboardingPage() {
   const button = verifying
     ? t("Confirm Email Code", "ईमेल कोड की पुष्टि करें")
     : signup
-      ? t("Create account", "खाता बनाएँ")
+      ? t(
+          "Create " + signupRole.replace("_", " ") + " account & verify email",
+          "खाता बनाएँ और ईमेल सत्यापित करें",
+        )
       : checkCode
         ? forgot
           ? t("Reset password", "पासवर्ड बदलें")
           : t("Verify & log in", "पुष्टि करें और लॉगिन करें")
         : forgot || otp
           ? t("Send 6-digit OTP", "6 अंकों का ओटीपी भेजें")
-          : t("Log in", "लॉगिन करें");
+          : t("Sign in with password", "लॉगिन करें");
   return (
     <main className="auth">
       <SeoHead
@@ -443,7 +474,11 @@ export function AuthOnboardingPage() {
             )}
           </p>
           <ImpactCount />
-          <small>{t("Jaipur pilot · Synthetic demo data", "जयपुर पायलट · उदाहरण के आँकड़े")}</small>
+          <small>
+            {demoEnabled
+              ? t("Jaipur pilot · Synthetic demo data", "जयपुर पायलट · उदाहरण के आँकड़े")
+              : t("Confirmed deliveries · This session", "पुष्ट डिलीवरी · इस सत्र में")}
+          </small>
         </div>
         <BridgeScene />
       </aside>
@@ -541,17 +576,15 @@ export function AuthOnboardingPage() {
                         }
                       />
                       {forgot && <Password hi={hi} value={newPassword} set={setNewPassword} fresh />}
-                      {!verifying && (
-                        <button
-                          className="text-link"
-                          type="button"
-                          disabled={seconds > 0 || submitting}
-                          onClick={send}
-                        >
-                          {t("Resend code", "फिर भेजें")}
-                          {seconds > 0 && " (" + seconds + "s)"}
-                        </button>
-                      )}
+                      <button
+                        className="text-link"
+                        type="button"
+                        disabled={seconds > 0 || submitting}
+                        onClick={send}
+                      >
+                        {t("Resend code", "फिर भेजें")}
+                        {seconds > 0 && " (" + seconds + "s)"}
+                      </button>
                     </>
                   ) : (
                     <>
@@ -559,17 +592,18 @@ export function AuthOnboardingPage() {
                         <>
                           <div className="role-grid">
                             {roles.map(([role, Icon, en, hindi, desc, descHi]) => (
-                              <button
-                                type="button"
-                                key={role}
-                                aria-label={t(en, hindi)}
-                                aria-pressed={role === signupRole}
-                                onClick={() => setSignupRole(role)}
-                              >
-                                <Icon aria-hidden size={21} />
-                                <strong>{t(en, hindi)}</strong>
-                                <small>{t(desc, descHi)}</small>
-                              </button>
+                              <div key={role} className="role-choice">
+                                <button
+                                  type="button"
+                                  aria-describedby={"role-" + role}
+                                  aria-pressed={role === signupRole}
+                                  onClick={() => setSignupRole(role)}
+                                >
+                                  <Icon aria-hidden size={21} />
+                                  <strong>{t(en, hindi)}</strong>
+                                </button>
+                                <small id={"role-" + role}>{t(desc, descHi)}</small>
+                              </div>
                             ))}
                           </div>
                           <Input
@@ -691,7 +725,7 @@ export function AuthOnboardingPage() {
                         : login && !otp
                           ? "Sign In with Password"
                           : signup && !verifying
-                            ? "Create " + signupRole + " Account & Verify Email"
+                            ? "Create " + signupRole.replace("_", " ") + " Account & Verify Email"
                             : undefined
                     }
                   >

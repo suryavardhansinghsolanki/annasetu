@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ArrowUpRight, Moon, Sun, Languages } from "lucide-react";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 import { DEMO_ACCOUNTS, getDefaultHomeForRole } from "../lib/rbac";
@@ -26,11 +26,18 @@ export function Brand() {
 export function Preferences() {
   const { locale, toggleLocale } = useAnnaSetu();
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === "dark");
+  useEffect(() => {
+    const watch = new MutationObserver(() => setDark(document.documentElement.dataset.theme === "dark"));
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => watch.disconnect();
+  }, []);
   return (
     <div className="preferences">
       <Button
         variant="ghost"
-        aria-label={locale === "en" ? "Switch language to Hindi" : "Switch language to English"}
+        aria-label={
+          locale === "en" ? "Switch language to Hindi · हिं" : "Switch language to English · EN"
+        }
         onClick={toggleLocale}
       >
         <Languages aria-hidden />
@@ -57,11 +64,11 @@ export function Preferences() {
 }
 
 export function DemoAccounts() {
-  const { demoEnabled, locale, loginAsDemoRole } = useAnnaSetu();
+  const { demoEnabled, authLoading, locale, loginAsDemoRole } = useAnnaSetu();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
   const navigate = useNavigate();
-  if (!demoEnabled) return null;
+  if (!demoEnabled || authLoading) return null;
   return (
     <section className="demo-accounts">
       <h2>{locale === "hi" ? "स्थानीय डेमो खाते" : "Local demo accounts"}</h2>
@@ -119,7 +126,13 @@ export function ImpactCount() {
 // An original cut-paper Jaipur skyline. Reuse the same geometry in the daylight and dusk palettes.
 export function BridgeScene() {
   return (
-    <svg className="scenery" viewBox="0 0 720 410" fill="none" aria-hidden="true">
+    <svg
+      className="scenery"
+      preserveAspectRatio="xMidYMax slice"
+      viewBox="0 0 720 410"
+      fill="none"
+      aria-hidden="true"
+    >
       <defs>
         <linearGradient id="sky" x2="0" y2="1">
           <stop stopColor="var(--sky,#e9efdb)" stopOpacity="0" />

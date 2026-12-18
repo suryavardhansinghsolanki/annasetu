@@ -238,6 +238,17 @@ export async function verifyEmailOtp(email: string, otp_code: string): Promise<A
   return captureAuthSession(res);
 }
 
+export async function resendVerificationOtp(email: string): Promise<{
+  delivered: boolean;
+  message: string;
+  mock_otp_preview?: string;
+}> {
+  return apiRequest("/api/v1/auth/verify-email/resend", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
 export async function loginWithPassword(email: string, password: string): Promise<AuthSessionResponse> {
   const res = await apiRequest<AuthSessionResponse>("/api/v1/auth/login", {
     method: "POST",

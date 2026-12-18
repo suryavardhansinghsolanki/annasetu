@@ -97,6 +97,10 @@ class VerifyEmailBody(BaseModel):
     otp_code: str = Field(min_length=4, max_length=12)
 
 
+class ResendVerifyEmailBody(BaseModel):
+    email: str = Field(min_length=5, max_length=255)
+
+
 class PasswordLoginBody(BaseModel):
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=1, max_length=128)
@@ -506,6 +510,65 @@ async def verify_email(
     )
     session.commit()
     return payload
+
+
+@router.post("/auth/verify-email/resend", summary="Resend 6-digit email verification OTP")
+async def resend_verify_email_otp(
+    body: ResendVerifyEmailBody,
+    request: Request,
+    session: Session = Depends(db_session),
+) -> dict[str, object]:
+    enforce_rate_limit(request, "auth_verify_email_resend", limit_per_min=5)
+    settings: Settings = request.app.state.settings
+    email = _normalize_email(body.email)
+    now = datetime.now(UTC)
+
+    user = session.execute(select(User).where(User.email == email)).scalar_one_or_none()
+    if user is None or user.email_verified:
+        return {
+            "delivered": True,
+            "message": "If your account is awaiting verification, a fresh verification code has been sent.",
+            "expires_in_seconds": 300,
+        }
+
+    session.execute(
+        update(OTPChallenge)
+        .where(
+            OTPChallenge.identifier == email,
+            OTPChallenge.purpose == "VERIFY_EMAIL",
+            OTPChallenge.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+    code = _create_otp_challenge(session, email, "VERIFY_EMAIL", settings)
+    session.add(
+        AuditEvent(
+            actor_user_id=user.id,
+            actor_role=user.role,
+            action="EMAIL_VERIFICATION_RESENT",
+            entity_type="user",
+            entity_id=str(user.id),
+            request_id=getattr(request.state, "request_id", "unknown"),
+            detail="Verification OTP resent.",
+        )
+    )
+    session.commit()
+
+    delivery = await deliver_otp(email, code, settings)
+    resp: dict[str, object] = {
+        "delivered": delivery.delivered,
+        "provider": delivery.provider,
+        "message": (
+            "Fresh verification code sent. Verify your email within 5 minutes."
+            if delivery.delivered
+            else "Could not deliver email right now. Check Resend domain/email settings."
+        ),
+        "expires_in_seconds": 300,
+    }
+    if delivery.mock_otp_preview is not None:
+        resp["mock_otp_preview"] = delivery.mock_otp_preview
+        resp["mock_warning"] = "MOCK OTP ENABLED FOR LOCAL/DEMO ONLY"
+    return resp
 
 
 @router.post("/auth/login", summary="Authenticate using email + password")

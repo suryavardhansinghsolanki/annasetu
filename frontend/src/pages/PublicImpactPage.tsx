@@ -5,7 +5,7 @@ import { SeoHead } from "../components/SeoHead";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 
 export function PublicImpactPage() {
-  const { locale, batches, allocations, jobs } = useAnnaSetu();
+  const { demoEnabled, locale, batches, allocations, jobs } = useAnnaSetu();
   const [kgPerMeal, setKgPerMeal] = useState(0.35);
   const [co2ePerKg, setCo2ePerKg] = useState(2.5);
 
@@ -43,7 +43,11 @@ export function PublicImpactPage() {
       />
       <div className="public-page">
         <div className="page-head">
-          <div className="eyebrow">{t("Jaipur pilot · Aggregate data", "जयपुर पायलट · कुल आँकड़े")}</div>
+          <div className="eyebrow">
+            {demoEnabled
+              ? t("Jaipur pilot · Synthetic demo data", "जयपुर पायलट · उदाहरण के आँकड़े")
+              : t("Session totals", "सत्र के आँकड़े")}
+          </div>
           <h1>{t("Our impact", "हमारा प्रभाव")}</h1>
           <p>
             {t(

@@ -103,7 +103,7 @@ export function RouteMapPage() {
           iconSize: [32, 32],
         }),
       })
-        .bindPopup(`<strong>${index + 1}. {stop.point.label}</strong><br/>${stop.detail}`)
+        .bindPopup(`<strong>${index + 1}. ${stop.point.label}</strong><br/>${stop.detail}`)
         .addTo(map);
     }
 
@@ -183,7 +183,9 @@ export function RouteMapPage() {
                     aria-hidden="true"
                   />
                   <div>
-                    <strong>{stop.point.label}</strong>
+                    <strong>
+                      {index + 1}. {stop.point.label}
+                    </strong>
                     <p className="subdued">{stop.detail}</p>
                     {legs[index] && (
                       <small>
