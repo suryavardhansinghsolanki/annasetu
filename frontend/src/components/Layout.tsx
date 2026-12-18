@@ -1,3 +1,4 @@
+import { useTranslation, hindiLabel } from "../i18n/locale";
 import { useState, useEffect, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -53,6 +54,7 @@ const NAV_ITEMS = [
 type Panel = "profile" | "inbox" | "menu" | "search" | null;
 
 export function Layout({ children }: { children: ReactNode }) {
+  const translate = useTranslation();
   const {
     locale,
     activeRole,
@@ -139,7 +141,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <Button
       variant="ghost"
       aria-pressed={lowDataMode}
-      title="Toggle low-data mode"
+      title={translate("Toggle low-data mode", "कम डेटा मोड बदलें")}
       onClick={toggleLowDataMode}
     >
       <WifiOff />
@@ -161,12 +163,12 @@ export function Layout({ children }: { children: ReactNode }) {
             <div className="rail-logo">
               <Brand />
             </div>
-            <nav aria-label="Main navigation">{groups(compact)}</nav>
+            <nav aria-label={translate("Main navigation", "मुख्य मेन्यू")}>{groups(compact)}</nav>
             <button
               className="rail-end"
               aria-label={t("Switch / Logout", "लॉग आउट")}
               onClick={signOut}
-              title="Switch / Logout"
+              title={translate("Switch / Logout", "खाता बदलें या लॉगआउट करें")}
             >
               <LogOut size={19} />
               {!compact && t("Logout", "लॉग आउट")}
@@ -181,7 +183,7 @@ export function Layout({ children }: { children: ReactNode }) {
             >
               <PanelLeft />
             </Button>
-            <Link className="mini-logo" to={home} aria-label="Dashboard">
+            <Link className="mini-logo" to={home} aria-label={translate("Dashboard", "डैशबोर्ड")}>
               <House />
             </Link>
             <button
@@ -195,7 +197,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </button>
             <div className="bar-actions">
               <Preferences />
-              <Button variant="ghost" aria-label="Notifications" onClick={() => setPanel("inbox")}>
+              <Button variant="ghost" aria-label={translate("Notifications", "सूचनाएँ")} onClick={() => setPanel("inbox")}>
                 <Bell />
               </Button>
               <button
@@ -220,7 +222,7 @@ export function Layout({ children }: { children: ReactNode }) {
               </button>
             </div>
           </div>
-          <nav className="bottom-tabs" aria-label="Mobile navigation">
+          <nav className="bottom-tabs" aria-label={translate("Mobile navigation", "मोबाइल मेन्यू")}>
             {links(tabs)}
             <button onClick={() => setPanel("menu")}>
               <Ellipsis size={20} />
@@ -231,7 +233,7 @@ export function Layout({ children }: { children: ReactNode }) {
       ) : (
         <header className="guest-bar">
           <Brand />
-          <nav aria-label="Public pages">{links(publicItems)}</nav>
+          <nav aria-label={translate("Public pages", "सार्वजनिक पृष्ठ")}>{links(publicItems)}</nav>
           <div className="bar-actions">
             <Preferences />
             <Link to="/auth" className="btn primary">
@@ -336,6 +338,7 @@ export function Layout({ children }: { children: ReactNode }) {
       )}
       {isAuthenticated && panel === "inbox" && (
         <Drawer title={t("Notifications", "सूचनाएँ")} onClose={close}>
+ <p className="muted">{t("Your latest 12 activities in this session", "इस सत्र की आपकी पिछली 12 गतिविधियाँ")}</p>
           {!backendConnected && !healthLoading && (
             <Toast tone="warning">
               {t("Server unavailable.", "सर्वर उपलब्ध नहीं है।")}{" "}
@@ -352,7 +355,7 @@ export function Layout({ children }: { children: ReactNode }) {
           {recent.length ? (
             recent.map((e) => (
               <div className="card" key={e.id}>
-                <strong>{e.action.replaceAll("_", " ")}</strong>
+                <strong>{hi ? hindiLabel(e.action) : e.action.replaceAll("_", " ")}</strong>
                 <p>{e.detail}</p>
                 <small>{new Date(e.timestampIso).toLocaleString(hi ? "hi-IN" : "en-IN")}</small>
               </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useCallback, useEffect, useState } from "react";
 import { Award, CheckCircle2, Clock, Truck, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -17,6 +18,7 @@ import {
 } from "../lib/api";
 
 export function VolunteerTransportPage() {
+  const translate = useTranslation();
   const {
     locale,
     activeRole,
@@ -61,8 +63,8 @@ export function VolunteerTransportPage() {
   return (
     <>
       <SeoHead
-        title="Volunteer & Transport Dispatch — AnnaSetu"
-        description="View transport job offers with distance and compensation, accept or cancel with instant replan, and manage volunteer shifts."
+        title={translate("Volunteer & Transport Dispatch — AnnaSetu", "स्वयंसेवक और परिवहन — AnnaSetu")}
+        description={translate("View transport job offers with distance and compensation, accept or cancel with instant replan, and manage volunteer shifts.", "परिवहन प्रस्ताव और शिफ़्ट देखें।")}
         path="/volunteer"
         indexable={false}
       />
@@ -79,18 +81,18 @@ export function VolunteerTransportPage() {
           </div>
           <div className="actions">
             <Link to="/routes" className="btn secondary">
-              View route
+              {translate("View route", "मार्ग देखें")}
             </Link>
             <Link to="/passport" className="btn primary">
-              Handover
+              {translate("Handover", "हस्तांतरण")}
             </Link>
           </div>
         </div>
         {failed && (
           <Toast tone="warning">
-            Could not refresh server data. Local records are shown below.{" "}
+            {translate("Could not refresh server data. Local records are shown below.", "सर्वर से डेटा नहीं मिला। स्थानीय रिकॉर्ड दिखाए गए हैं।")}{" "}
             <button className="underline" onClick={() => void loadVolunteerLive()}>
-              Retry
+              {translate("Retry", "फिर कोशिश करें")}
             </button>
           </Toast>
         )}
@@ -107,12 +109,12 @@ export function VolunteerTransportPage() {
         ) : (
           <div className="stats">
             <Stat
-              label="Offers"
+              label={translate("Offers", "प्रस्ताव")}
               icon={Truck}
               value={[...serverJobs, ...scopedJobs].filter((j) => j.status === "OFFERED").length}
             />
             <Stat
-              label="Completed trips"
+              label={translate("Completed trips", "पूरी यात्राएँ")}
               icon={CheckCircle2}
               tone="info"
               value={
@@ -121,7 +123,7 @@ export function VolunteerTransportPage() {
               }
             />
             <Stat
-              label="Service hours"
+              label={translate("Service hours", "सेवा के घंटे")}
               icon={Clock}
               tone="warning"
               value={
@@ -134,8 +136,8 @@ export function VolunteerTransportPage() {
         <Card className="stack">
           <h2>{locale === "hi" ? "डिलीवरी सूची" : "Delivery queue"}</h2>
           {serverJobs.length === 0 && scopedJobs.length === 0 ? (
-            <EmptyState icon={Truck} title="No assigned trips">
-              Start a shift to receive offers. Pickups and delivery details will appear here.
+            <EmptyState icon={Truck} title={translate("No assigned trips", "कोई यात्रा नहीं सौंपी गई")}>
+              {translate("Start a shift to receive offers. Pickups and delivery details will appear here.", "प्रस्ताव पाने के लिए शिफ़्ट शुरू करें। पिकअप और डिलीवरी यहाँ दिखेंगे।")}
             </EmptyState>
           ) : (
             <div className="space-y-3">
@@ -146,13 +148,13 @@ export function VolunteerTransportPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong className="text-sm">
-                      {sj.batch_code} · {sj.food_name} ({sj.allocated_portions} portions)
+                      {sj.batch_code} · {sj.food_name} ({sj.allocated_portions} {translate("portions)", "थालियाँ)")}
                     </strong>
                     <StatusPill status={sj.status as "OFFERED"} />
                   </div>
                   <p>
-                    <strong>Route:</strong> {sj.pickup_label} → {sj.drop_label} ·{" "}
-                    <strong>{sj.distance_km} km</strong> · ETA ~{sj.eta_minutes} min
+                    <strong>{translate("Route:", "मार्ग")}</strong> {sj.pickup_label} → {sj.drop_label} ·{" "}
+                    <strong>{sj.distance_km} {translate("km", "किमी")}</strong> {translate("· ETA ~", "· अनुमानित समय")}{sj.eta_minutes} {translate("min", "मिनट")}
                   </p>
                   {(sj.status === "OFFERED" || sj.status === "ACCEPTED") && (
                     <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -172,7 +174,7 @@ export function VolunteerTransportPage() {
                           }}
                           className="min-h-[40px] rounded-xl action-fill px-3 font-bold text-white"
                         >
-                          Accept Offer
+                          {translate("Accept Offer", "प्रस्ताव स्वीकार करें")}
                         </button>
                       )}
                       {sj.status === "ACCEPTED" && (
@@ -181,10 +183,10 @@ export function VolunteerTransportPage() {
                             type="text"
                             value={otpInputs[sj.id] ?? ""}
                             onChange={(e) => setOtpInputs((p) => ({ ...p, [sj.id]: e.target.value }))}
-                            aria-label="Pickup OTP"
+                            aria-label={translate("Pickup OTP", "पिकअप OTP")}
                             inputMode="numeric"
                             autoComplete="one-time-code"
-                            placeholder="Pickup OTP"
+                            placeholder={translate("Pickup OTP", "पिकअप OTP")}
                             className="min-h-[40px] w-28 rounded-xl border border-soft paper px-2.5"
                           />
                           <button
@@ -210,13 +212,13 @@ export function VolunteerTransportPage() {
                             }}
                             className="min-h-[40px] rounded-xl action-fill px-3 font-bold text-white"
                           >
-                            Verify Pickup OTP
+                            {translate("Verify Pickup OTP", "पिकअप OTP सत्यापित करें")}
                           </button>
                         </div>
                       )}
                       <Confirm
                         variant="danger"
-                        title="Cancel this trip?"
+                        title={translate("Cancel this trip?", "यात्रा रद्द करें?")}
                         detail="This releases the job for replanning."
 
                         onConfirm={() => {
@@ -234,7 +236,7 @@ export function VolunteerTransportPage() {
                           );
                         }}
                       >
-                        Cancel &amp; Replan
+                        {translate("Cancel & Replan", "रद्द कर दोबारा योजना बनाएँ")}
                       </Confirm>
                     </div>
                   )}
@@ -254,14 +256,14 @@ export function VolunteerTransportPage() {
                   </div>
 
                   <p>
-                    <strong>Route:</strong> {job.pickupLocation.label} → {job.dropLocation.label} ·{" "}
-                    <strong>{job.distanceKm} km</strong> · ETA ~{job.etaMinutes} min ·{" "}
-                    <strong>Est. Payout:</strong> ₹{(job.estimatedCostPaise / 100).toFixed(2)}{" "}
-                    (simulated)
+                    <strong>{translate("Route:", "मार्ग")}</strong> {job.pickupLocation.label} → {job.dropLocation.label} ·{" "}
+                    <strong>{job.distanceKm} {translate("km", "किमी")}</strong> {translate("· ETA ~", "· अनुमानित समय")}{job.etaMinutes} {translate("min ·", "मिनट ·")}{" "}
+                    <strong>{translate("Est. Payout:", "अनुमानित भुगतान")}</strong> ₹{(job.estimatedCostPaise / 100).toFixed(2)}{" "}
+                    {translate("(simulated)", "(डेमो)")}
                   </p>
 
                   {job.cancellationReason && (
-                    <p className="color-danger">Cancellation reason: {job.cancellationReason}</p>
+                    <p className="color-danger">{translate("Cancellation reason:", "रद्द करने का कारण")} {job.cancellationReason}</p>
                   )}
 
                   {(job.status === "OFFERED" || job.status === "ACCEPTED") && (
@@ -278,7 +280,7 @@ export function VolunteerTransportPage() {
                           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl action-fill px-4 font-bold text-white"
                         >
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          <span>Accept Offer</span>
+                          <span>{translate("Accept Offer", "प्रस्ताव स्वीकार करें")}</span>
                         </button>
                       )}
 
@@ -286,8 +288,8 @@ export function VolunteerTransportPage() {
                         type="text"
                         value={cancelNotes[job.id] ?? ""}
                         onChange={(e) => setCancelNotes((p) => ({ ...p, [job.id]: e.target.value }))}
-                        aria-label="Reason for cancelling"
-                        placeholder="Reason if cancelling"
+                        aria-label={translate("Reason for cancelling", "रद्द करने का कारण")}
+                        placeholder={translate("Reason if cancelling", "रद्द करने पर कारण बताएँ")}
                         className="min-h-[44px] min-w-[180px] flex-1 rounded-xl border border-soft paper px-3"
                       />
                       <button
@@ -302,7 +304,7 @@ export function VolunteerTransportPage() {
                         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-soft tint-danger px-3.5 font-bold color-danger"
                       >
                         <XCircle className="h-4 w-4" aria-hidden="true" />
-                        <span>Cancel &amp; Auto-Replan</span>
+                        <span>{translate("Cancel & Auto-Replan", "रद्द कर नई योजना बनवाएँ")}</span>
                       </button>
                     </div>
                   )}
@@ -315,7 +317,7 @@ export function VolunteerTransportPage() {
         <Card className="stack">
           <div className="flex items-center gap-2">
             <Award className="h-5 w-5 color-success" aria-hidden="true" />
-            <h2>Shifts, training & milestones</h2>
+            <h2>{translate("Shifts, training & milestones", "शिफ़्ट, प्रशिक्षण और उपलब्धियाँ")}</h2>
           </div>
 
           {volProfile && (
@@ -325,14 +327,14 @@ export function VolunteerTransportPage() {
                   {volProfile.full_name} · {volProfile.milestone_badge}
                 </strong>
                 <span className="rounded-full paper px-2.5 py-0.5 font-bold color-success border border-soft">
-                  {volProfile.shift_active ? "On shift" : "Off shift"}
+                  {volProfile.shift_active ? translate("On shift", "शिफ़्ट जारी") : translate("Off shift", "शिफ़्ट बंद")}
                 </span>
               </div>
               <p>
-                {volProfile.vehicle_type} · Confirmed Deliveries:{" "}
-                <strong>{volProfile.delivered_jobs_count}</strong> · Confirmed Portions:{" "}
-                <strong>{volProfile.confirmed_portions_delivered}</strong> · Verified Service Hours:{" "}
-                <strong>{volProfile.service_hours} hrs</strong>
+                {volProfile.vehicle_type} {translate("· Confirmed Deliveries:", "· पुष्ट डिलीवरी")}{" "}
+                <strong>{volProfile.delivered_jobs_count}</strong> {translate("· Confirmed Portions:", "· पुष्ट थालियाँ")}{" "}
+                <strong>{volProfile.confirmed_portions_delivered}</strong> {translate("· Verified Service Hours:", "· सत्यापित सेवा घंटे")}{" "}
+                <strong>{volProfile.service_hours} {translate("hrs", "घंटे")}</strong>
               </p>
               <button
                 type="button"
@@ -351,7 +353,7 @@ export function VolunteerTransportPage() {
                 }}
                 className="min-h-[40px] rounded-xl border border-soft paper px-4 font-bold"
               >
-                {volProfile.shift_active ? "End Server Shift" : "Start Server Shift"}
+                {volProfile.shift_active ? translate("End Server Shift", "सर्वर शिफ़्ट समाप्त करें") : translate("Start Server Shift", "सर्वर शिफ़्ट शुरू करें")}
               </button>
             </div>
           )}
@@ -366,21 +368,21 @@ export function VolunteerTransportPage() {
                       t.shiftActive ? "success" : "neutral"
                     }`}
                   >
-                    {t.shiftActive ? "SHIFT ON" : "OFF SHIFT"}
+                    {t.shiftActive ? translate("SHIFT ON", "शिफ़्ट जारी") : translate("OFF SHIFT", "शिफ़्ट बंद")}
                   </span>
                 </div>
                 <p className="subdued">
-                  {t.vehicleType} · Max {t.maxPortions} portions
+                  {t.vehicleType} {translate("· Max", "· अधिकतम")} {t.maxPortions} {translate("portions", "थालियाँ")}
                 </p>
                 <p className="flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 color-success" aria-hidden="true" />
                   <span>
-                    Confirmed deliveries: <strong>{t.completedDeliveries}</strong> ·{" "}
-                    <strong>{(t.serviceMinutes / 60).toFixed(1)} hrs</strong>
+                    {translate("Confirmed deliveries:", "पुष्ट डिलीवरी")} <strong>{t.completedDeliveries}</strong> ·{" "}
+                    <strong>{(t.serviceMinutes / 60).toFixed(1)} {translate("hrs", "घंटे")}</strong>
                   </span>
                 </p>
                 <p className="text-xs color-success font-semibold">
-                  {t.trainingCompleted ? "Food-handling briefing completed" : "Training pending"} ·{" "}
+                  {t.trainingCompleted ? translate("Food-handling briefing completed", "भोजन रखरखाव प्रशिक्षण पूरा") : translate("Training pending", "प्रशिक्षण बाकी")} ·{" "}
                   {t.completedDeliveries >= 25
                     ? "Milestone: 25+ Rescues"
                     : t.completedDeliveries >= 10
@@ -392,7 +394,7 @@ export function VolunteerTransportPage() {
                   onClick={() => toggleVolunteerShift(t.id)}
                   className="min-h-[40px] w-full rounded-xl border border-soft paper font-bold"
                 >
-                  {t.shiftActive ? "End Opt-In Shift" : "Start Opt-In Shift"}
+                  {t.shiftActive ? translate("End Opt-In Shift", "शिफ़्ट समाप्त करें") : translate("Start Opt-In Shift", "शिफ़्ट शुरू करें")}
                 </button>
               </div>
             ))}

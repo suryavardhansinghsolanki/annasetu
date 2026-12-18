@@ -1,7 +1,8 @@
+import { useTranslation, hindiLabel } from "../i18n/locale";
 import { Badge } from "./ui";
 
 export function StatusPill({ status }: { status: string }) {
-  const tone = /^(ELIGIBLE|VERIFIED|DELIVERED|APPROVED|AVAILABLE|COMPLETED|SETTLED|ACTIVE)$/.test(status)
+  const translate=useTranslation(); const tone = /^(ELIGIBLE|VERIFIED|DELIVERED|APPROVED|AVAILABLE|COMPLETED|SETTLED|ACTIVE)$/.test(status)
     ? "success"
     : /^(REJECTED|RECALLED|SUSPENDED|EXPIRED|HELD|HOLD|DISPUTED)$/.test(status)
       ? "danger"
@@ -13,6 +14,6 @@ export function StatusPill({ status }: { status: string }) {
           ? "info"
           : "neutral";
   return (
-    <Badge tone={tone}>{status.charAt(0) + status.slice(1).toLowerCase().replaceAll("_", " ")}</Badge>
+    <Badge tone={tone}>{translate(status.charAt(0) + status.slice(1).toLowerCase().replaceAll("_", " "),hindiLabel(status))}</Badge>
   );
 }

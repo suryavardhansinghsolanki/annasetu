@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useState, type FormEvent } from "react";
 import { CalendarHeart, Zap } from "lucide-react";
 import { Card, Toast, Confirm, EmptyState, Stepper } from "../components/ui";
@@ -6,6 +7,7 @@ import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 
 export function EventModePage() {
+  const translate = useTranslation();
   const { locale, organisations, events, scheduleWeddingEvent, triggerWeddingFoodReady } = useAnnaSetu();
   const donorOrgs = organisations.filter((o) => o.role === "donor");
 
@@ -44,8 +46,8 @@ export function EventModePage() {
   return (
     <>
       <SeoHead
-        title="Wedding & Event Mode — AnnaSetu"
-        description="Advance surplus scheduling for weddings and events with T-24h receiver pre-commitment and one-tap Food Ready trigger."
+        title={translate("Wedding & Event Mode — AnnaSetu", "विवाह और आयोजन — AnnaSetu")}
+        description={translate("Advance surplus scheduling for weddings and events with T-24h receiver pre-commitment and one-tap Food Ready trigger.", "आयोजन से पहले अतिरिक्त भोजन और वितरण की योजना बनाएँ।")}
         path="/events"
         indexable={false}
       />
@@ -53,15 +55,15 @@ export function EventModePage() {
       <div className="stack">
         <div className="page-head">
           <h1>{locale === "hi" ? "कार्यक्रम की योजना" : "Event planning"}</h1>
-          <p>Coordinate surplus from weddings and large gatherings.</p>
+          <p>{translate("Coordinate surplus from weddings and large gatherings.", "विवाह और बड़े आयोजनों का अतिरिक्त भोजन बाँटें।")}</p>
         </div>
         <Card className="stack">
           <div className="flex items-center gap-2">
             <CalendarHeart className="h-5 w-5 color-success" aria-hidden="true" />
-            <h2>Schedule a rescue</h2>
+            <h2>{translate("Schedule a rescue", "पिकअप तय करें")}</h2>
           </div>
           <p className="text-xs subdued">
-            Estimate the food you expect to have left tomorrow. Confirm actual portions at closing.
+            {translate("Estimate the food you expect to have left tomorrow. Confirm actual portions at closing.", "कल के लिए अनुमान दें। आयोजन के अंत में वास्तविक मात्रा की पुष्टि करें।")}
           </p>
 
           <form
@@ -69,19 +71,19 @@ export function EventModePage() {
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
           >
             <label className="block text-xs font-semibold">
-              Event / Wedding Name *
+              {translate("Event / Wedding Name *", "आयोजन का नाम *")}
               <input
                 type="text"
                 required
                 value={eventTitle}
                 onChange={(e) => setEventTitle(e.target.value)}
-                placeholder="e.g. Sharma Reception"
+                placeholder={translate("e.g. Sharma Reception", "जैसे शर्मा परिवार का स्वागत समारोह")}
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
               />
             </label>
 
             <label className="block text-xs font-semibold">
-              Venue Address *
+              {translate("Venue Address *", "आयोजन स्थल का पता *")}
               <input
                 type="text"
                 required
@@ -92,7 +94,7 @@ export function EventModePage() {
             </label>
 
             <label className="block text-xs font-semibold">
-              Expected Guests
+              {translate("Expected Guests", "अनुमानित अतिथि")}
               <input
                 type="number"
                 min={50}
@@ -104,7 +106,7 @@ export function EventModePage() {
             </label>
 
             <label className="block text-xs font-semibold">
-              Estimated surplus (%)
+              {translate("Estimated surplus (%)", "अनुमानित अतिरिक्त भोजन (%)")}
               <input
                 type="number"
                 min={5}
@@ -117,17 +119,17 @@ export function EventModePage() {
 
             <div className="col-span-full flex flex-wrap items-center justify-between gap-3 pt-1">
               <span className="text-xs font-semibold">
-                Planning assumption range:{" "}
+                {translate("Planning assumption range:", "योजना का अनुमान")}{" "}
                 <strong>
-                  {estMin}–{estMax} portions
+                  {estMin}–{estMax} {translate("portions", "थालियाँ")}
                 </strong>{" "}
-                (to be reconfirmed at closing)
+                {translate("(to be reconfirmed at closing)", "(अंत में फिर पुष्टि करें)")}
               </span>
               <button
                 type="submit"
                 className="min-h-[44px] rounded-xl action-fill px-5 text-sm font-bold text-white"
               >
-                Schedule Event Alert
+                {translate("Schedule Event Alert", "सूचना तय करें")}
               </button>
             </div>
           </form>
@@ -136,9 +138,9 @@ export function EventModePage() {
         </Card>
 
         <Card className="stack">
-          <h2>Scheduled events</h2>
+          <h2>{translate("Scheduled events", "तय आयोजन")}</h2>
           {!events.length && (
-            <EmptyState title="No upcoming events">Schedule an alert for your next event.</EmptyState>
+            <EmptyState title={translate("No upcoming events", "कोई आगामी आयोजन नहीं")}>{translate("Schedule an alert for your next event.", "अगले आयोजन की सूचना तय करें।")}</EmptyState>
           )}
           {events.map((evt) => (
             <article
@@ -149,16 +151,15 @@ export function EventModePage() {
                 <div>
                   <h3>{evt.eventTitle}</h3>
                   <p className="subdued">
-                    {evt.venue.label} · {evt.guestCount} guests · Est. surplus: {evt.estimatedSurplusMin}
-                    –{evt.estimatedSurplusMax} portions
+                    {evt.venue.label} · {evt.guestCount} {translate("guests · Est. surplus:", "अतिथि · अनुमानित अतिरिक्त भोजन")} {evt.estimatedSurplusMin}
+                    –{evt.estimatedSurplusMax} {translate("portions", "थालियाँ")}
                   </p>
                 </div>
                 <StatusPill status={evt.status} />
               </div>
 
               <p>
-                T-24h Pre-Committed Shelters: <strong>{evt.preCommittedReceiverIds.length}</strong> ·
-                T-2h Pre-Positioned Volunteers: <strong>{evt.prePositionedVolunteerIds.length}</strong>
+                {translate("T-24h Pre-Committed Shelters:", "24 घंटे पहले सहमत आश्रय")} <strong>{evt.preCommittedReceiverIds.length}</strong> {translate("· T-2h Pre-Positioned Volunteers:", "· 2 घंटे पहले तैयार स्वयंसेवक")} <strong>{evt.prePositionedVolunteerIds.length}</strong>
               </p>
 
               <Stepper
@@ -176,11 +177,11 @@ export function EventModePage() {
                       setActualReadyQty((p) => ({ ...p, [evt.id]: Number(e.target.value) }))
                     }
                     className="min-h-[42px] w-36 rounded-xl border border-soft px-3"
-                    aria-label="Actual surplus portions"
+                    aria-label={translate("Actual surplus portions", "वास्तविक अतिरिक्त थालियाँ")}
                   />
                   <Confirm
                     variant="primary"
-                    title="Send for safety review?"
+                    title={translate("Send for safety review?", "सुरक्षा समीक्षा के लिए भेजें?")}
                     detail={"Confirm the final surplus at " + evt.venue.label + "."}
                     onConfirm={() => {
                       const qty = actualReadyQty[evt.id] ?? evt.estimatedSurplusMin;
@@ -193,7 +194,7 @@ export function EventModePage() {
                     }}
                   >
                     <Zap className="h-4 w-4" aria-hidden="true" />
-                    Food ready
+                    {translate("Food ready", "भोजन तैयार है")}
                   </Confirm>
                 </div>
               )}

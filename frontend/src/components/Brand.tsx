@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { Link, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { ArrowUpRight, Moon, Sun, Languages } from "lucide-react";
@@ -7,8 +8,9 @@ import { Button, Toast } from "./ui";
 import "./brand.css";
 
 export function Brand() {
+  const translate = useTranslation();
   return (
-    <Link to="/" className="brand" aria-label="AnnaSetu home">
+    <Link to="/" className="brand" aria-label={translate("AnnaSetu home", "अन्नसेतु मुख्य पृष्ठ")}>
       <svg aria-hidden viewBox="0 0 52 52" width="46" height="46" fill="none">
         <path fill="currentColor" d="M2 25h48c-1 9-9 18-19 19h-9C12 43 4 35 2 25Z" />
         <path stroke="var(--logo-cut,var(--surface))" strokeWidth="3.5" d="M10 40Q26 16 42 40" />
@@ -64,6 +66,7 @@ export function Preferences() {
 }
 
 export function DemoAccounts() {
+  const translate = useTranslation();
   const { demoEnabled, authLoading, locale, loginAsDemoRole } = useAnnaSetu();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
@@ -72,7 +75,7 @@ export function DemoAccounts() {
   return (
     <section className="demo-accounts">
       <h2>{locale === "hi" ? "स्थानीय डेमो खाते" : "Local demo accounts"}</h2>
-      {error && <Toast tone="danger">Demo sign-in failed. Check the local server and try again.</Toast>}
+      {error && <Toast tone="danger">{translate("Demo sign-in failed. Check the local server and try again.", "डेमो लॉगिन विफल। स्थानीय सर्वर जाँचकर फिर कोशिश करें।")}</Toast>}
       <div>
         {DEMO_ACCOUNTS.map((a) => (
           <button

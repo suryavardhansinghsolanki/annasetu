@@ -53,8 +53,13 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool | None = None
     COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
 
-    EMAIL_PROVIDER: Literal["resend", "mock"] = "mock"
+    EMAIL_PROVIDER: Literal["resend", "brevo", "gmail_api", "mock"] = "mock"
     RESEND_API_KEY: str = ""
+    BREVO_API_KEY: str = ""
+    GMAIL_CLIENT_ID: str = ""
+    GMAIL_CLIENT_SECRET: str = ""
+    GMAIL_REFRESH_TOKEN: str = ""
+    GMAIL_SENDER_EMAIL: str = ""
     EMAIL_FROM: str = "AnnaSetu <onboarding@resend.dev>"
     ALLOW_MOCK_OTP: bool = True
 

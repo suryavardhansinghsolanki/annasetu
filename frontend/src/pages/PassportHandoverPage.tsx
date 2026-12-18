@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import QRCode from "qrcode";
@@ -9,6 +10,7 @@ import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 
 export function PassportHandoverPage() {
+  const translate = useTranslation();
   const { batchId } = useParams<{ batchId?: string }>();
   const {
     locale,
@@ -104,8 +106,8 @@ export function PassportHandoverPage() {
   return (
     <>
       <SeoHead
-        title="Digital Food Passport & OTP/QR Handover — AnnaSetu"
-        description="Single-use pickup OTP verification, signed delivery QR scan, partial delivery confirmation, and append-only Digital Food Passport."
+        title={translate("Digital Food Passport & OTP/QR Handover — AnnaSetu", "डिजिटल भोजन पासपोर्ट और हस्तांतरण — AnnaSetu")}
+        description={translate("Single-use pickup OTP verification, signed delivery QR scan, partial delivery confirmation, and append-only Digital Food Passport.", "OTP से पिकअप और QR से डिलीवरी की पुष्टि करें।")}
         path="/passport"
         indexable={false}
       />
@@ -127,22 +129,22 @@ export function PassportHandoverPage() {
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-soft tint px-3 text-xs font-bold"
           >
             <FileText className="h-4 w-4" aria-hidden="true" />
-            <span>Export Passport JSON</span>
+            <span>{translate("Export Passport JSON", "पासपोर्ट डाउनलोड करें (JSON)")}</span>
           </button>
         </div>
 
         <Card className="stack">
           <h2 className="actions">
-            <QrCode size={20} /> Select a batch
+            <QrCode size={20} /> {translate("Select a batch", "बैच चुनें")}
           </h2>
           <select
-            aria-label="Select batch passport"
+            aria-label={translate("Select batch passport", "बैच का पासपोर्ट चुनें")}
             value={batch?.id ?? ""}
             onChange={(e) => setSelectedBatchId(e.target.value)}
             className="min-h-[44px] w-full rounded-xl border border-soft paper px-3 text-sm"
           >
             {scopedBatches.length === 0 ? (
-              <option value="">No batches in your organisation scope yet</option>
+              <option value="">{translate("No batches in your organisation scope yet", "आपकी संस्था के लिए अभी बैच उपलब्ध नहीं हैं")}</option>
             ) : (
               scopedBatches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -157,7 +159,7 @@ export function PassportHandoverPage() {
               <div>
                 <strong>{batch.foodName}</strong>
                 <p className="muted">
-                  {batch.donorName} · {batch.totalPortions} portions
+                  {batch.donorName} · {batch.totalPortions} {translate("portions", "थालियाँ")}
                 </p>
               </div>
               <StatusPill status={batch.status} />
@@ -170,7 +172,7 @@ export function PassportHandoverPage() {
           )}
           {batchId && batch?.id !== batchId && (
             <Toast tone="warning">
-              This batch is unavailable in the local passport. Check the selected batch before handover.
+              {translate("This batch is unavailable in the local passport. Check the selected batch before handover.", "स्थानीय पासपोर्ट में यह बैच उपलब्ध नहीं है। हस्तांतरण से पहले बैच जाँचें।")}
             </Toast>
           )}
           {handoverFeedback && (
@@ -188,9 +190,9 @@ export function PassportHandoverPage() {
         </Card>
 
         <Card className="stack">
-          <h2>Append-Only Digital Food Passport Timeline</h2>
+          <h2>{translate("Append-Only Digital Food Passport Timeline", "डिजिटल भोजन पासपोर्ट का स्थायी रिकॉर्ड")}</h2>
           {!batchEvents.length && (
-            <EmptyState title="No history yet">Select an assigned batch to see its timeline.</EmptyState>
+            <EmptyState title={translate("No history yet", "अभी कोई रिकॉर्ड नहीं")}>{translate("Select an assigned batch to see its timeline.", "विवरण के लिए सौंपा गया बैच चुनें।")}</EmptyState>
           )}
           <ol className="journey">
             {batchEvents.map((ev) => (
@@ -198,21 +200,21 @@ export function PassportHandoverPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <strong className="color-success">{ev.eventType}</strong>
                   <span className="subdued">
-                    {new Date(ev.timestampIso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+                    {new Date(ev.timestampIso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} {translate("IST", "भारतीय समय")}
                   </span>
                 </div>
                 <p className="mt-1">{ev.summary}</p>
-                <p className="text-xs subdued">Actor: {ev.actor}</p>
+                <p className="text-xs subdued">{translate("Actor:", "दर्जकर्ता")} {ev.actor}</p>
               </li>
             ))}
           </ol>
         </Card>
         <Card className="stack">
-          <h2>Handover verification</h2>
+          <h2>{translate("Handover verification", "हस्तांतरण सत्यापन")}</h2>
 
           {batchJobs.length === 0 ? (
-            <EmptyState title="No handover yet">
-              Pickup codes and delivery QR codes appear when a transport job is assigned.
+            <EmptyState title={translate("No handover yet", "अभी हस्तांतरण नहीं हुआ")}>
+              {translate("Pickup codes and delivery QR codes appear when a transport job is assigned.", "परिवहन सौंपने पर पिकअप OTP और डिलीवरी QR दिखेंगे।")}
             </EmptyState>
           ) : (
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -230,7 +232,7 @@ export function PassportHandoverPage() {
                       <div>
                         <strong className="text-sm">{alloc?.receiverName}</strong>
                         <p className="subdued">
-                          Driver: {job.driverName} · Allocated: {maxQty} portions
+                          {translate("Driver:", "चालक")} {job.driverName} {translate("· Allocated:", "· आवंटित")} {maxQty} {translate("portions", "थालियाँ")}
                         </p>
                       </div>
                       <StatusPill status={job.status} />
@@ -244,11 +246,11 @@ export function PassportHandoverPage() {
                       <div className="flex items-center justify-between">
                         <span className="flex items-center gap-1.5 font-bold">
                           <KeyRound className="h-4 w-4 color-success" aria-hidden="true" />
-                          1. Pickup OTP Verification
+                          {translate("1. Pickup OTP Verification", "1. पिकअप OTP सत्यापन")}
                         </span>
                         <span className="font-mono">
-                          Demo OTP: <strong>{job.pickupOtpDisplay}</strong> (
-                          {job.pickupOtpUsed ? "USED" : "UNUSED"})
+                          {translate("Demo OTP:", "डेमो OTP")} <strong>{job.pickupOtpDisplay}</strong> (
+                          {job.pickupOtpUsed ? translate("USED", "उपयोग हुआ") : translate("UNUSED", "अप्रयुक्त")})
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -258,8 +260,8 @@ export function PassportHandoverPage() {
                           onChange={(e) => setOtpInputs((p) => ({ ...p, [job.id]: e.target.value }))}
                           inputMode="numeric"
                           autoComplete="one-time-code"
-                          aria-label="Enter 4-digit OTP"
-                          placeholder="Enter 4-digit OTP"
+                          aria-label={translate("Enter 4-digit OTP", "4 अंक का OTP डालें")}
+                          placeholder={translate("Enter 4-digit OTP", "4 अंक का OTP डालें")}
                           className="min-h-[40px] basis-full rounded-lg border border-soft paper px-2.5"
                         />
                         {job.pickupOtpDisplay && !job.pickupOtpUsed && (
@@ -270,7 +272,7 @@ export function PassportHandoverPage() {
                             }
                             className="min-h-[40px] rounded-lg border border-soft paper px-2.5 text-xs font-semibold"
                           >
-                            Fill Demo OTP
+                            {translate("Fill Demo OTP", "डेमो OTP भरें")}
                           </button>
                         )}
                         <button
@@ -281,7 +283,7 @@ export function PassportHandoverPage() {
                           }}
                           className="min-h-[40px] rounded-lg action-fill px-3 font-bold text-white"
                         >
-                          Verify Pickup
+                          {translate("Verify Pickup", "पिकअप सत्यापित करें")}
                         </button>
                       </div>
                     </div>
@@ -291,11 +293,11 @@ export function PassportHandoverPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5 font-bold">
                           <CheckCircle2 className="h-4 w-4 color-success" aria-hidden="true" />
-                          2. Delivery QR &amp; Actual Quantity
+                          {translate("2. Delivery QR & Actual Quantity", "2. डिलीवरी QR और वास्तविक मात्रा")}
                         </span>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs">
-                            Token: {job.deliveryQrToken} ({job.deliveryQrUsed ? "USED" : "UNUSED"})
+                            {translate("Token:", "टोकन")} {job.deliveryQrToken} ({job.deliveryQrUsed ? translate("USED", "उपयोग हुआ") : translate("UNUSED", "अप्रयुक्त")})
                           </span>
                           {!job.deliveryQrUsed && (
                             <button
@@ -305,7 +307,7 @@ export function PassportHandoverPage() {
                               }
                               className="min-h-[30px] rounded-lg border border-soft paper px-2 text-xs font-semibold"
                             >
-                              Fill Demo QR
+                              {translate("Fill Demo QR", "डेमो QR भरें")}
                             </button>
                           )}
                         </div>
@@ -325,8 +327,8 @@ export function PassportHandoverPage() {
                           type="text"
                           value={qrInputs[job.id] ?? ""}
                           onChange={(e) => setQrInputs((p) => ({ ...p, [job.id]: e.target.value }))}
-                          aria-label="Paste/Scan QR token"
-                          placeholder="Paste/Scan QR token"
+                          aria-label={translate("Paste/Scan QR token", "QR टोकन पेस्ट या स्कैन करें")}
+                          placeholder={translate("Paste/Scan QR token", "QR टोकन पेस्ट या स्कैन करें")}
                           className="min-h-[40px] rounded-lg border border-soft paper px-2.5"
                         />
                         <input
@@ -340,8 +342,8 @@ export function PassportHandoverPage() {
                               [job.id]: Number(e.target.value),
                             }))
                           }
-                          aria-label="Actual delivered qty"
-                          placeholder="Actual delivered qty"
+                          aria-label={translate("Actual delivered qty", "वितरित मात्रा")}
+                          placeholder={translate("Actual delivered qty", "वितरित मात्रा")}
                           className="min-h-[40px] rounded-lg border border-soft paper px-2.5"
                         />
                       </div>
@@ -353,8 +355,8 @@ export function PassportHandoverPage() {
                           onChange={(e) =>
                             setResidualReasons((p) => ({ ...p, [job.id]: e.target.value }))
                           }
-                          aria-label="Partial delivery residual reason (e.g. 10 spilled/rejected)..."
-                          placeholder="Partial delivery residual reason (e.g. 10 spilled/rejected)..."
+                          aria-label={translate("Partial delivery residual reason (e.g. 10 spilled/rejected)...", "कम डिलीवरी का कारण (जैसे 10 थालियाँ गिर गईं)")}
+                          placeholder={translate("Partial delivery residual reason (e.g. 10 spilled/rejected)...", "कम डिलीवरी का कारण (जैसे 10 थालियाँ गिर गईं)")}
                           className="min-h-[38px] w-full rounded-lg border border-soft paper px-2.5"
                         />
                       )}
@@ -372,7 +374,7 @@ export function PassportHandoverPage() {
                         }}
                         className="min-h-[42px] w-full rounded-lg action-fill px-3 font-bold text-white"
                       >
-                        Confirm Delivery QR (Single-Use)
+                        {translate("Confirm Delivery QR (Single-Use)", "डिलीवरी QR की पुष्टि करें (एक बार)")}
                       </button>
                     </div>
                   </article>

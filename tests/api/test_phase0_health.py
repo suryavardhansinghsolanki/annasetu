@@ -22,6 +22,11 @@ def test_liveness_health_endpoint(client: TestClient) -> None:
     assert data["database"]["connected"] is True
     assert "request_id" in data
 
+    head_resp = client.head("/health")
+    assert head_resp.status_code == 200
+    head_v1_resp = client.head("/api/v1/health")
+    assert head_v1_resp.status_code == 200
+
 
 def test_v1_health_endpoint_contract(client: TestClient) -> None:
     resp = client.get("/api/v1/health")

@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, MessageCircle, Send } from "lucide-react";
 import { Card, Toast } from "../components/ui";
@@ -14,6 +15,7 @@ const SAMPLE_MESSAGES = [
 ];
 
 export function WhatsAppAssistantPage() {
+  const translate = useTranslation();
   const { locale, organisations, createDonationBatch } = useAnnaSetu();
   const [messages, setMessages] = useState<WhatsAppChatMessage[]>([
     {
@@ -98,8 +100,8 @@ export function WhatsAppAssistantPage() {
   return (
     <>
       <SeoHead
-        title="WhatsApp Hinglish & English Rescue Assistant — AnnaSetu"
-        description="Rule-based Hinglish/English surplus extraction simulator with mandatory confirmation of cooked time and storage."
+        title={translate("WhatsApp Hinglish & English Rescue Assistant — AnnaSetu", "WhatsApp सहायक — AnnaSetu")}
+        description={translate("Rule-based Hinglish/English surplus extraction simulator with mandatory confirmation of cooked time and storage.", "अंग्रेज़ी या हिंग्लिश में भोजन का विवरण दर्ज करें।")}
         path="/whatsapp"
         indexable={false}
       />
@@ -107,18 +109,18 @@ export function WhatsAppAssistantPage() {
       <div className="stack">
         <div className="page-head">
           <h1>{locale === "hi" ? "व्हाट्सऐप सहायक" : "WhatsApp assistant"}</h1>
-          <p>Try a donation in English or Hinglish. This simulator creates a local draft.</p>
+          <p>{translate("Try a donation in English or Hinglish. This simulator creates a local draft.", "अंग्रेज़ी या हिंग्लिश में दान लिखें। डेमो स्थानीय मसौदा बनाएगा।")}</p>
         </div>
         <div className="split">
           <Card className="stack">
             <h2>
               <MessageCircle />
-              Conversation
+              {translate("Conversation", "बातचीत")}
             </h2>
             <div
               ref={log}
               role="log"
-              aria-label="Donation chat"
+              aria-label={translate("Donation chat", "दान की बातचीत")}
               className="chat-log space-y-2.5 overflow-y-auto rounded-xl border border-soft tint p-3 max-h-[340px]"
             >
               {messages.map((m) => (
@@ -140,20 +142,20 @@ export function WhatsAppAssistantPage() {
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                aria-label="Message"
-                placeholder="Type English or Hinglish message..."
+                aria-label={translate("Message", "संदेश")}
+                placeholder={translate("Type English or Hinglish message...", "अंग्रेज़ी या हिंग्लिश में लिखें…")}
                 className="min-h-[44px] flex-1 rounded-xl border border-soft px-3 text-sm"
               />
               <button
                 type="submit"
-                aria-label="Send message"
+                aria-label={translate("Send message", "संदेश भेजें")}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl action-fill px-4 text-sm font-bold text-white"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
-                <span>Send</span>
+                <span>{translate("Send", "भेजें")}</span>
               </button>
             </form>
-            <h3>Try an example</h3>
+            <h3>{translate("Try an example", "उदाहरण आज़माएँ")}</h3>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {SAMPLE_MESSAGES.map((sample) => (
                 <button
@@ -169,24 +171,24 @@ export function WhatsAppAssistantPage() {
           </Card>
 
           <Card className="stack">
-            <h2>Donation details</h2>
+            <h2>{translate("Donation details", "दान का विवरण")}</h2>
             <p className="text-xs subdued">{draft.confidenceNote}</p>
 
             <dl className="grid grid-cols-2 gap-2.5 text-xs">
               <div className="rounded-xl tint p-3">
-                <dt className="subdued">Quantity</dt>
+                <dt className="subdued">{translate("Quantity", "मात्रा")}</dt>
                 <dd className="font-bold">{draft.portions ?? "Missing"}</dd>
               </div>
               <div className="rounded-xl tint p-3">
-                <dt className="subdued">Dietary</dt>
+                <dt className="subdued">{translate("Dietary", "आहार")}</dt>
                 <dd className="font-bold">{draft.dietary ?? "Missing"}</dd>
               </div>
               <div className="rounded-xl tint p-3">
-                <dt className="subdued">Category</dt>
+                <dt className="subdued">{translate("Category", "श्रेणी")}</dt>
                 <dd className="font-bold">{draft.category ?? "Missing"}</dd>
               </div>
               <div className="rounded-xl tint p-3">
-                <dt className="subdued">Cooked Time</dt>
+                <dt className="subdued">{translate("Cooked Time", "पकाने का समय")}</dt>
                 <dd className="font-bold">
                   {draft.prepTimeIso
                     ? new Date(draft.prepTimeIso).toLocaleTimeString("en-IN", {
@@ -196,13 +198,13 @@ export function WhatsAppAssistantPage() {
                 </dd>
               </div>
               <div className="rounded-xl tint p-3">
-                <dt className="subdued">Storage / Packing</dt>
+                <dt className="subdued">{translate("Storage / Packing", "भंडारण या पैकिंग")}</dt>
                 <dd className="font-bold">
                   {draft.storageClass ?? "Missing"} / {draft.packedStatus ?? "Missing"}
                 </dd>
               </div>
               <div className="rounded-xl tint p-3">
-                <dt className="subdued">Pickup Location</dt>
+                <dt className="subdued">{translate("Pickup Location", "पिकअप का स्थान")}</dt>
                 <dd className="font-bold">{draft.locationLabel ?? "Missing"}</dd>
               </div>
             </dl>

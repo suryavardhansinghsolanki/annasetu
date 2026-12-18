@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -75,9 +75,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "request_id": getattr(request.state, "request_id", "unknown"),
         }
 
-    @app.get("/health", tags=["Health"], summary="Root liveness & DB check")
-    async def root_health(request: Request) -> JSONResponse:
+    @app.api_route("/health", methods=["GET", "HEAD"], tags=["Health"], summary="Root liveness & DB check")
+    async def root_health(request: Request) -> Response:
         http_status, payload = build_health_payload(request)
+        if request.method == "HEAD":
+            return Response(status_code=http_status)
         return JSONResponse(status_code=http_status, content=payload.model_dump())
 
     for v1_router in (

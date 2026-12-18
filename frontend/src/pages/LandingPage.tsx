@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -27,6 +28,7 @@ import { TRANSLATIONS } from "../i18n/translations";
 import { canAccessPath, getDefaultHomeForRole } from "../lib/rbac";
 
 export function LandingPage() {
+  const translate = useTranslation();
   const {
     locale,
     isAuthenticated,
@@ -130,8 +132,8 @@ export function LandingPage() {
   return (
     <>
       <SeoHead
-        title="AnnaSetu — Hyperlocal Surplus Food Rescue & Safe Redistribution Network"
-        description="AnnaSetu connects kitchens and volunteers with verified shelters in Jaipur. Coordinate food rescue, verify handovers and track each donation."
+        title={translate("AnnaSetu — Hyperlocal Surplus Food Rescue & Safe Redistribution Network", "अन्नसेतु — सुरक्षित भोजन वितरण")}
+        description={translate("AnnaSetu connects kitchens and volunteers with verified shelters in Jaipur. Coordinate food rescue, verify handovers and track each donation.", "जयपुर में रसोइयों, स्वयंसेवकों और आश्रयों को जोड़ें।")}
         path="/"
         indexable={true}
       />

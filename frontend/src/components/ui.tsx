@@ -1,3 +1,4 @@
+import { useTranslation, hindiLabel } from "../i18n/locale";
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   ArrowDownUp,
@@ -163,8 +164,9 @@ export function EmptyState({
   );
 }
 export function Skeleton() {
+  const translate = useTranslation();
   return (
-    <div role="status" className="skeleton" aria-label="Loading">
+    <div role="status" className="skeleton" aria-label={translate("Loading", "लोड हो रहा है")}>
       <span />
       <span />
       <span />
@@ -176,6 +178,7 @@ export function Toast({
   tone = "success",
   onClose,
 }: Content & { tone?: Tone; onClose?: () => void }) {
+  const translate = useTranslation();
   const Icon = tone === "success" ? Check : CircleAlert;
   return (
     <div
@@ -185,7 +188,7 @@ export function Toast({
       <Icon size={18} aria-hidden />
       <div>{children}</div>
       {onClose && (
-        <button type="button" aria-label="Dismiss" onClick={onClose}>
+        <button type="button" aria-label={translate("Dismiss", "हटाएँ")} onClick={onClose}>
           <X size={18} />
         </button>
       )}
@@ -194,6 +197,7 @@ export function Toast({
 }
 type DialogProps = Content & { title: string; onClose: () => void; drawer?: boolean };
 export function Modal({ children, title, onClose, drawer }: DialogProps) {
+  const translate = useTranslation();
   const ref = useRef<HTMLDialogElement>(null),
     id = useId();
   useEffect(() => {
@@ -214,7 +218,7 @@ export function Modal({ children, title, onClose, drawer }: DialogProps) {
       <div className="dialog-body">
         <div className="row">
           <h2 id={id}>{title}</h2>
-          <Button variant="ghost" aria-label="Close" onClick={onClose}>
+          <Button variant="ghost" aria-label={translate("Close", "बंद करें")} onClick={onClose}>
             <X />
           </Button>
         </div>
@@ -240,6 +244,7 @@ export function Confirm({
   variant?: ComponentProps<typeof Button>["variant"];
   disabled?: boolean;
 }) {
+  const translate = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -251,7 +256,7 @@ export function Confirm({
           <p>{detail}</p>
           <div className="row">
             <Button variant="secondary" onClick={() => setOpen(false)}>
-              Cancel
+              {translate("Cancel", "रद्द करें")}
             </Button>
             <Button
               variant={variant}
@@ -260,7 +265,7 @@ export function Confirm({
                 onConfirm();
               }}
             >
-              Confirm
+              {translate("Confirm", "पुष्टि करें")}
             </Button>
           </div>
         </Modal>
@@ -298,6 +303,7 @@ export function Table<T extends { id: string }>({
   empty: string;
   title: string;
 }) {
+  const translate = useTranslation();
   const [q, setQ] = useState(""),
     [category, setCategory] = useState(""),
     [sort, setSort] = useState(-1),
@@ -329,8 +335,8 @@ export function Table<T extends { id: string }>({
           <Search aria-hidden />
           <input
             type="search"
-            aria-label={"Search " + title}
-            placeholder={"Search " + title}
+            aria-label={translate("Search", "खोजें") + " " + title}
+            placeholder={translate("Search", "खोजें") + " " + title}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -340,22 +346,22 @@ export function Table<T extends { id: string }>({
         </label>
         {filter && (
           <select
-            aria-label={"Filter " + title}
+            aria-label={translate("Filter", "फ़िल्टर") + " " + title}
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
               setPage(0);
             }}
           >
-            <option value="">All statuses</option>
+            <option value="">{translate("All statuses", "सभी स्थितियाँ")}</option>
             {[...new Set(rows.map(filter))].map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>{translate(x,hindiLabel(x))}</option>
             ))}
           </select>
         )}
         <select
           className="mobile-sort"
-          aria-label="Sort results"
+          aria-label={translate("Sort results", "क्रम बदलें")}
           value={sort < 0 ? "" : sort + ":" + asc}
           onChange={(e) => {
             const [i, d] = e.target.value.split(":");
@@ -365,7 +371,7 @@ export function Table<T extends { id: string }>({
           }}
         >
           <option disabled value="">
-            Sort by
+            {translate("Sort by", "क्रम चुनें")}
           </option>
           {columns.slice(0, -1).map((c, i) => (
             <optgroup label={c.label} key={i}>
@@ -408,12 +414,12 @@ export function Table<T extends { id: string }>({
           </table>
           <div className="row">
             <small aria-live="polite">
-              {current * 6 + 1}–{Math.min(result.length, current * 6 + 6)} of {result.length}
+              {current * 6 + 1}–{Math.min(result.length, current * 6 + 6)} {translate("of", "में से")} {result.length}
             </small>
             <div className="actions">
               <Button
                 variant="secondary"
-                aria-label="Previous page"
+                aria-label={translate("Previous page", "पिछला पृष्ठ")}
                 disabled={!current}
                 onClick={() => setPage(current - 1)}
               >
@@ -421,7 +427,7 @@ export function Table<T extends { id: string }>({
               </Button>
               <Button
                 variant="secondary"
-                aria-label="Next page"
+                aria-label={translate("Next page", "अगला पृष्ठ")}
                 disabled={current === last}
                 onClick={() => setPage(current + 1)}
               >
@@ -431,8 +437,8 @@ export function Table<T extends { id: string }>({
           </div>
         </>
       ) : (
-        <EmptyState title={rows.length ? "No matches" : "No " + title}>
-          {rows.length ? "Try a different search or filter." : empty}
+        <EmptyState title={rows.length ? translate("No matches", "कोई परिणाम नहीं") : translate("No " + title, title + " उपलब्ध नहीं")}>
+          {rows.length ? translate("Try a different search or filter.", "खोज या फ़िल्टर बदलें।") : empty}
         </EmptyState>
       )}
     </div>

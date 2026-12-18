@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -103,6 +104,7 @@ function Password({
   hi: boolean;
   fresh?: boolean;
 }) {
+  const translate = useTranslation();
   const [visible, show] = useState(false);
   const strength =
     value.length < 8
@@ -151,7 +153,7 @@ function Password({
             high={3}
             optimum={4}
             value={strength}
-            aria-label="Password strength"
+            aria-label={translate("Password strength", "पासवर्ड की मज़बूती")}
           />
           {
             (hi
@@ -179,6 +181,7 @@ const roles = [
 type AuthTab = "login" | "signup" | "forgot";
 
 export function AuthOnboardingPage() {
+  const translate = useTranslation();
   const {
     isAuthenticated,
     activeRole,
@@ -454,8 +457,8 @@ export function AuthOnboardingPage() {
   return (
     <main className="auth">
       <SeoHead
-        title="Login & Sign up — AnnaSetu"
-        description="Join the AnnaSetu food rescue network."
+        title={translate("Login & Sign up — AnnaSetu", "लॉगिन और पंजीकरण — AnnaSetu")}
+        description={translate("Join the AnnaSetu food rescue network.", "भोजन बचाने के लिए अन्नसेतु से जुड़ें।")}
         path="/auth"
         indexable={false}
       />
@@ -490,7 +493,7 @@ export function AuthOnboardingPage() {
           <Card className="auth-card">
             {!isAuthenticated && !forgot && !checkCode && (
               <Tabs<AuthTab>
-                label="Account"
+                label={translate("Account", "खाता")}
                 options={[
                   ["login", t("Login", "लॉगिन")],
                   ["signup", t("Sign up", "साइन अप")],

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -59,7 +59,9 @@ def build_health_payload(request: Request) -> tuple[int, HealthResponse]:
     return http_status, payload
 
 
-@router.get("/health", response_model=HealthResponse, summary="Health check")
-async def get_health(request: Request) -> JSONResponse:
+@router.api_route("/health", methods=["GET", "HEAD"], response_model=HealthResponse, summary="Health check")
+async def get_health(request: Request) -> Response:
     http_status, payload = build_health_payload(request)
+    if request.method == "HEAD":
+        return Response(status_code=http_status)
     return JSONResponse(status_code=http_status, content=payload.model_dump())

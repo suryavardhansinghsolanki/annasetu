@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useState } from "react";
 import { Play, Wallet, Package, Utensils } from "lucide-react";
 import { Button, Card, Stat, Select, Chart, Table, Toast, EmptyState } from "../components/ui";
@@ -6,6 +7,7 @@ import { StatusPill } from "../components/StatusPill";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 
 export function MatchingEnginePage() {
+  const translate = useTranslation();
   const {
     locale,
     batches,
@@ -31,37 +33,37 @@ export function MatchingEnginePage() {
   return (
     <>
       <SeoHead
-        title="Smart Matching & 500-Portion Split Engine — AnnaSetu"
-        description="Constraint-first matching with hard dietary/storage filters, configurable scoring, and atomic quantity/funding reservations."
+        title={translate("Smart Matching & 500-Portion Split Engine — AnnaSetu", "भोजन मिलान — AnnaSetu")}
+        description={translate("Constraint-first matching with hard dietary/storage filters, configurable scoring, and atomic quantity/funding reservations.", "आहार, भंडारण और निधि के आधार पर आवंटन।")}
         path="/matching"
         indexable={false}
       />
 
       <div className="stack">
         <div className="page-head">
-          <h1>{locale === "hi" ? "भोजन का मिलान" : "Match meals"}</h1>
-          <p>Check storage, dietary needs and time limits before reserving a delivery.</p>
+          <h1>{locale === "hi" ? "भोजन का मिलान" : translate("Match meals", "भोजन आवंटन")}</h1>
+          <p>{translate("Check storage, dietary needs and time limits before reserving a delivery.", "डिलीवरी आरक्षित करने से पहले भंडारण, आहार और समय सीमा जाँचें।")}</p>
         </div>
         <div className="stats">
-          <Stat label="Eligible or planned" value={eligibleBatches.length} icon={Package} />
+          <Stat label={translate("Eligible or planned", "पात्र या नियोजित")} value={eligibleBatches.length} icon={Package} />
           <Stat
-            label="Portions available"
+            label={translate("Portions available", "उपलब्ध थालियाँ")}
             value={eligibleBatches.reduce((n, b) => n + b.remainingPortions, 0)}
             icon={Utensils}
             tone="warning"
           />
           <Stat
             tone="info"
-            label="Available funds · simulated"
+            label={translate("Available funds · simulated", "उपलब्ध निधि · डेमो")}
             icon={Wallet}
             value={"₹" + (totalAvailPaise / 100).toLocaleString("en-IN")}
           />
         </div>
         <div className="split">
           <Card className="stack">
-            <h2>Choose a donation</h2>
+            <h2>{translate("Choose a donation", "दान चुनें")}</h2>
             <Select
-              label="Donation batch"
+              label={translate("Donation batch", "दान का बैच")}
               value={selectedBatchId}
               onChange={(e) => setSelectedBatchId(e.target.value)}
             >
@@ -75,7 +77,7 @@ export function MatchingEnginePage() {
               .filter((b) => b.id === selectedBatchId)
               .map((b) => (
                 <div className="row" key={b.id}>
-                  {b.remainingPortions} of {b.totalPortions} {b.unit} <StatusPill status={b.status} />
+                  {b.remainingPortions} {translate("of", "में से")} {b.totalPortions} {b.unit} <StatusPill status={b.status} />
                 </div>
               ))}
             <Button
@@ -85,15 +87,15 @@ export function MatchingEnginePage() {
               }
             >
               <Play />
-              Run Smart Match &amp; Reserve
+              {translate("Run Smart Match & Reserve", "मिलान करके आरक्षित करें")}
             </Button>
             <Button variant="secondary" aria-pressed={exhaustedToggle} onClick={handleToggleExhausted}>
-              {exhaustedToggle ? "Restore demo funds" : "Simulate zero funds"}
+              {exhaustedToggle ? translate("Restore demo funds", "डेमो निधि बहाल करें") : translate("Simulate zero funds", "शून्य निधि आज़माएँ")}
             </Button>
           </Card>
           <Card>
             <Chart
-              title="Matching weights (%)"
+              title={translate("Matching weights (%)", "मिलान के भार (%)")}
               entries={Object.entries(matchingWeights).map(([key, n]) => [
                 key.replace(/([A-Z])/g, " $1").toLowerCase(),
                 Math.round(n * 100),
@@ -103,45 +105,45 @@ export function MatchingEnginePage() {
         </div>
         {lastMatchPlan ? (
           <Card className="stack">
-            <h2>Allocation plan</h2>
+            <h2>{translate("Allocation plan", "आवंटन योजना")}</h2>
             {lastMatchPlan.feasible ? (
               <Toast>
-                Allocated {lastMatchPlan.totalAllocated} portions across{" "}
-                {lastMatchPlan.allocations.length} verified receivers.{" "}
-                {lastMatchPlan.unallocatedPortions} unallocated · ₹
-                {(lastMatchPlan.totalReservedPaise / 100).toFixed(2)} reserved.
+                {translate("Allocated", "आवंटित")} {lastMatchPlan.totalAllocated} {translate("portions across", "थालियाँ ·")}{" "}
+                {lastMatchPlan.allocations.length} {translate("verified receivers.", "सत्यापित प्राप्तकर्ता।")}{" "}
+                {lastMatchPlan.unallocatedPortions} {translate("unallocated · ₹", "शेष · ₹")}
+                {(lastMatchPlan.totalReservedPaise / 100).toFixed(2)} {translate("reserved.", "आरक्षित।")}
               </Toast>
             ) : (
               <Toast tone="danger">
-                {lastMatchPlan.errorCode} · No reservations made. Review the constraints and try again.
+                {lastMatchPlan.errorCode} {translate("· No reservations made. Review the constraints and try again.", "· कोई आरक्षण नहीं हुआ। शर्तें जाँचकर फिर कोशिश करें।")}
               </Toast>
             )}
             <Table
-              title="receivers"
-              empty="Post receiver demand before starting a match."
+              title={translate("receivers", "प्राप्तकर्ता")}
+              empty={translate("Post receiver demand before starting a match.","मिलान से पहले माँग दर्ज करें।")}
               rows={lastMatchPlan.evaluations.map((e) => ({ ...e, id: e.demandId }))}
-              filter={(e) => (e.passed ? "Eligible" : "Excluded")}
+              filter={(e) => (e.passed ? translate("Eligible", "पात्र") : "Excluded")}
               columns={[
-                { label: "Receiver", value: (e) => e.receiverName },
+                { label: translate("Receiver", "प्राप्तकर्ता"), value: (e) => e.receiverName },
                 {
-                  label: "Eligibility",
-                  value: (e) => (e.passed ? "Eligible" : e.exclusionReasons.join(", ")),
+                  label: translate("Eligibility", "पात्रता"),
+                  value: (e) => (e.passed ? translate("Eligible", "पात्र") : e.exclusionReasons.join(", ")),
                   render: (e) =>
                     e.passed ? (
                       <StatusPill status="ELIGIBLE" />
                     ) : (
-                      <span className="color-danger">Excluded · {e.exclusionReasons.join(", ")}</span>
+                      <span className="color-danger">{translate("Excluded ·", "अपात्र ·")} {e.exclusionReasons.join(", ")}</span>
                     ),
                 },
-                { label: "ETA (min)", value: (e) => e.etaMinutes },
-                { label: "Score", value: (e) => e.score.toFixed(3) },
-                { label: "Portions", value: (e) => e.allocatedPortions },
+                { label: translate("ETA (min)", "समय (मिनट)"), value: (e) => e.etaMinutes },
+                { label: translate("Score", "अंक"), value: (e) => e.score.toFixed(3) },
+                { label: translate("Portions", "थालियाँ"), value: (e) => e.allocatedPortions },
               ]}
             />
           </Card>
         ) : (
-          <EmptyState title="No allocation yet">
-            Select a batch and run Smart Match to compare receivers.
+          <EmptyState title={translate("No allocation yet", "अभी कोई आवंटन नहीं")}>
+            {translate("Select a batch and run Smart Match to compare receivers.", "प्राप्तकर्ताओं की तुलना के लिए बैच चुनकर मिलान करें।")}
           </EmptyState>
         )}
       </div>

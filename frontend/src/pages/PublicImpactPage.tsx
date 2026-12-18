@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useState } from "react";
 import { HandPlatter, Package, Truck, Utensils, Leaf } from "lucide-react";
 import { Card, Stat, Chart, Input, Toast } from "../components/ui";
@@ -5,6 +6,7 @@ import { SeoHead } from "../components/SeoHead";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 
 export function PublicImpactPage() {
+  const translate = useTranslation();
   const { demoEnabled, locale, batches, allocations, jobs } = useAnnaSetu();
   const [kgPerMeal, setKgPerMeal] = useState(0.35);
   const [co2ePerKg, setCo2ePerKg] = useState(2.5);
@@ -36,8 +38,8 @@ export function PublicImpactPage() {
   return (
     <>
       <SeoHead
-        title="Public Impact Ledger — AnnaSetu"
-        description="Aggregate verified meal deliveries, food waste prevented, and safety rejections. Beneficiary addresses and personal details are strictly redacted."
+        title={translate("Public Impact Ledger — AnnaSetu", "सार्वजनिक प्रभाव — AnnaSetu")}
+        description={translate("Aggregate verified meal deliveries, food waste prevented, and safety rejections. Beneficiary addresses and personal details are strictly redacted.", "पुष्ट डिलीवरी, बचा भोजन और अस्वीकृत बैच। निजी विवरण गोपनीय हैं।")}
         path="/impact"
         indexable={true}
       />
@@ -82,11 +84,11 @@ export function PublicImpactPage() {
             </h2>
             <div className="impact-values">
               <div>
-                <strong>{kgPrevented} kg</strong>
+                <strong>{kgPrevented} {translate("kg", "किलो")}</strong>
                 {t("Food waste prevented", "भोजन बचाया")}
               </div>
               <div>
-                <strong>{co2eAvoided} kg</strong>
+                <strong>{co2eAvoided} {translate("kg", "किलो")}</strong>
                 {t("CO₂e avoided", "CO₂e की बचत")}
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { FileCheck2, Lock, ShieldCheck } from "lucide-react";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
 import { Card } from "../components/ui";
@@ -5,13 +6,14 @@ import { Link } from "react-router-dom";
 import { SeoHead } from "../components/SeoHead";
 
 export function AboutPage() {
+  const translate = useTranslation();
   const { locale } = useAnnaSetu();
   const t = (en: string, hi: string) => (locale === "hi" ? hi : en);
   return (
     <>
       <SeoHead
-        title="Safety, Privacy & Legal Governance — AnnaSetu"
-        description="AnnaSetu food safety boundaries, OWASP ASVS security architecture, data minimisation, and FSSAI 2019 alignment checklist."
+        title={translate("Safety, Privacy & Legal Governance — AnnaSetu", "सुरक्षा और गोपनीयता — AnnaSetu")}
+        description={translate("AnnaSetu food safety boundaries, OWASP ASVS security architecture, data minimisation, and FSSAI 2019 alignment checklist.", "खाद्य सुरक्षा, गोपनीयता और FSSAI 2019 के दिशा-निर्देश।")}
         path="/about"
         indexable={true}
       />

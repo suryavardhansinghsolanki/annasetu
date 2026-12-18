@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertOctagon,
@@ -24,6 +25,7 @@ import {
 import type { FoodCategory } from "../types/annasetu";
 
 export function SafetyReviewPage() {
+  const translate = useTranslation();
   const {
     locale,
     batches,
@@ -75,8 +77,8 @@ export function SafetyReviewPage() {
   return (
     <>
       <SeoHead
-        title="Safety Reviewer Queue & Recall — AnnaSetu"
-        description="Fail-closed safety reviewer approval queue, FSSAI pilot rules, manual temperature checkpoints, and recall workflow."
+        title={translate("Safety Reviewer Queue & Recall — AnnaSetu", "सुरक्षा समीक्षा और वापसी — AnnaSetu")}
+        description={translate("Fail-closed safety reviewer approval queue, FSSAI pilot rules, manual temperature checkpoints, and recall workflow.", "सुरक्षा नियम, तापमान और भोजन वापसी की समीक्षा।")}
         path="/safety"
         indexable={false}
       />
@@ -84,13 +86,13 @@ export function SafetyReviewPage() {
       <div className="stack">
         <div className="page-head">
           <h1>{hi ? "खाद्य सुरक्षा समीक्षा" : "Safety Screening & Reviewer Queue"}</h1>
-          <p>Review the handling history and record a decision for each donation.</p>
+          <p>{translate("Review the handling history and record a decision for each donation.", "हर दान के रखरखाव की जाँच करके निर्णय दर्ज करें।")}</p>
         </div>
         {failed && (
           <Toast tone="warning">
-            Could not refresh server data. Local records are shown below.{" "}
+            {translate("Could not refresh server data. Local records are shown below.", "सर्वर से डेटा नहीं मिला। स्थानीय रिकॉर्ड दिखाए गए हैं।")}{" "}
             <button className="underline" onClick={() => void loadSafetyLive()}>
-              Retry
+              {translate("Retry", "फिर कोशिश करें")}
             </button>
           </Toast>
         )}
@@ -99,7 +101,7 @@ export function SafetyReviewPage() {
         ) : (
           <div className="stats">
             <Stat
-              label="Awaiting review"
+              label={translate("Awaiting review", "समीक्षा बाकी")}
               icon={Clock}
               tone="warning"
               value={
@@ -107,12 +109,12 @@ export function SafetyReviewPage() {
               }
             />
             <Stat
-              label="Eligible"
+              label={translate("Eligible", "पात्र")}
               icon={CheckCircle2}
               value={all.filter((b) => b.status === "ELIGIBLE").length}
             />
             <Stat
-              label="Rejected or recalled"
+              label={translate("Rejected or recalled", "अस्वीकृत या वापस बुलाए गए")}
               icon={ShieldAlert}
               tone="danger"
               value={all.filter((b) => ["REJECTED", "RECALLED"].includes(b.status)).length}
@@ -120,11 +122,9 @@ export function SafetyReviewPage() {
           </div>
         )}
         <Toast tone="warning">
-          <strong>Pilot rules · {ruleVersionNotice ?? safetyRules.version}</strong>
+          <strong>{translate("Pilot rules ·", "पायलट नियम ·")} {ruleVersionNotice ?? safetyRules.version}</strong>
           <p>
-            Software screening cannot certify safety. Review pilot defaults with a qualified food safety
-            professional against the FSSAI Recovery and Distribution of Surplus Food Regulations, 2019.
-            Flagged batches need reviewer approval.
+            {translate("Software screening cannot certify safety. Review pilot defaults with a qualified food safety professional against the FSSAI Recovery and Distribution of Surplus Food Regulations, 2019. Flagged batches need reviewer approval.", "सॉफ़्टवेयर सुरक्षा प्रमाणित नहीं कर सकता। खाद्य सुरक्षा विशेषज्ञ के साथ FSSAI के अतिरिक्त भोजन वितरण नियम 2019 के अनुसार पायलट नियम जाँचें। चिह्नित बैचों के लिए समीक्षक की मंज़ूरी ज़रूरी है।")}
           </p>
         </Toast>
         {actionMsg && (
@@ -137,15 +137,15 @@ export function SafetyReviewPage() {
         )}
         <div className="split">
           <Input
-            label="Search batches"
+            label={translate("Search batches", "बैच खोजें")}
             type="search"
-            placeholder="Food, donor or batch code"
+            placeholder={translate("Food, donor or batch code", "भोजन, दानदाता या बैच कोड")}
             icon={Search}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <Select label="Review status" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All statuses</option>
+          <Select label={translate("Review status", "समीक्षा की स्थिति")} value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">{translate("All statuses", "सभी स्थितियाँ")}</option>
             {[...new Set(all.map((b) => b.status))].map((s) => (
               <option key={s} value={s}>
                 {s.replaceAll("_", " ")}
@@ -154,8 +154,8 @@ export function SafetyReviewPage() {
           </Select>
         </div>
         {!loading && !live.length && !local.length && (
-          <EmptyState title="No batches in this view">
-            Clear the filters or check again when a donor submits food.
+          <EmptyState title={translate("No batches in this view", "कोई बैच नहीं मिला")}>
+            {translate("Clear the filters or check again when a donor submits food.", "फ़िल्टर हटाएँ या नया दान आने पर फिर देखें।")}
           </EmptyState>
         )}
         <section className="stack">
@@ -182,15 +182,15 @@ export function SafetyReviewPage() {
                   />
                 </div>
                 <p className="text-xs">
-                  <strong>Screening ({sd.screening.decision}):</strong> {sd.screening.reason_summary}
+                  <strong>{translate("Screening (", "जाँच (")}{sd.screening.decision}):</strong> {sd.screening.reason_summary}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     value={notes[sd.id] ?? ""}
                     onChange={(e) => setNotes((p) => ({ ...p, [sd.id]: e.target.value }))}
-                    aria-label="Decision or recall note"
-                    placeholder="Decision or recall note"
+                    aria-label={translate("Decision or recall note", "निर्णय या वापसी का कारण")}
+                    placeholder={translate("Decision or recall note", "निर्णय या वापसी का कारण")}
                     className="min-h-[40px] min-w-[200px] flex-1 rounded-xl border border-soft paper px-3 text-xs"
                   />
                   <button
@@ -209,11 +209,11 @@ export function SafetyReviewPage() {
                     }}
                     className="min-h-[40px] rounded-xl action-fill px-3 text-xs font-bold text-white disabled:tint"
                   >
-                    Approve Batch
+                    {translate("Approve Batch", "बैच मंज़ूर करें")}
                   </button>
                   <Confirm
                     variant="danger"
-                    title="Reject this batch?"
+                    title={translate("Reject this batch?", "बैच अस्वीकार करें?")}
                     detail="This removes the donation from matching."
 
                     onConfirm={() => {
@@ -228,11 +228,11 @@ export function SafetyReviewPage() {
                       );
                     }}
                   >
-                    Reject
+                    {translate("Reject", "अस्वीकार करें")}
                   </Confirm>
                   <Confirm
                     variant="danger"
-                    title="Recall this batch?"
+                    title={translate("Recall this batch?", "बैच वापस बुलाएँ?")}
                     detail="This freezes uncollected allocations and alerts receivers."
 
                     onConfirm={() => {
@@ -247,7 +247,7 @@ export function SafetyReviewPage() {
                       );
                     }}
                   >
-                    Recall
+                    {translate("Recall", "वापस बुलाएँ")}
                   </Confirm>
                 </div>
                 <div className="flex gap-2 items-center pt-3 border-t border-soft">
@@ -257,8 +257,8 @@ export function SafetyReviewPage() {
                     step="0.5"
                     value={tempInputs[sd.id] ?? ""}
                     onChange={(e) => setTempInputs((p) => ({ ...p, [sd.id]: e.target.value }))}
-                    aria-label="Temperature (°C)"
-                    placeholder="Temperature (°C)"
+                    aria-label={translate("Temperature (°C)", "तापमान (°C)")}
+                    placeholder={translate("Temperature (°C)", "तापमान (°C)")}
                     className="min-h-[40px] flex-1 rounded-xl border border-soft paper px-2 text-xs"
                   />
                   <button
@@ -287,7 +287,7 @@ export function SafetyReviewPage() {
                     }}
                     className="min-h-[40px] rounded-xl border border-soft paper px-3 text-xs font-semibold"
                   >
-                    Log Temp
+                    {translate("Log Temp", "तापमान दर्ज करें")}
                   </button>
                 </div>
               </article>
@@ -323,15 +323,15 @@ export function SafetyReviewPage() {
 
                 <div className="rounded-xl border border-soft tint p-3 text-xs space-y-1">
                   <p>
-                    <strong>Engine Verdict:</strong> {b.screening.decision} (
+                    <strong>{translate("Engine Verdict:", "स्वचालित जाँच")}</strong> {b.screening.decision} (
                     {b.screening.reasonCodes.join(", ")})
                   </p>
                   <p>
-                    <strong>Why / Next Step:</strong> {b.screening.reasonSummary}{" "}
+                    <strong>{translate("Why / Next Step:", "कारण और अगला कदम")}</strong> {b.screening.reasonSummary}{" "}
                     {b.screening.blockedActionHint}
                   </p>
                   <p className="subdued">
-                    <strong>Who must act:</strong> {b.screening.whoMustAct}
+                    <strong>{translate("Who must act:", "ज़िम्मेदारी")}</strong> {b.screening.whoMustAct}
                   </p>
                 </div>
 
@@ -340,8 +340,8 @@ export function SafetyReviewPage() {
                     type="text"
                     value={notes[b.id] ?? ""}
                     onChange={(e) => setNotes((p) => ({ ...p, [b.id]: e.target.value }))}
-                    aria-label="Decision or recall note"
-                    placeholder="Decision or recall note"
+                    aria-label={translate("Decision or recall note", "निर्णय या वापसी का कारण")}
+                    placeholder={translate("Decision or recall note", "निर्णय या वापसी का कारण")}
                     className="min-h-[44px] min-w-[220px] flex-1 rounded-xl border border-soft px-3 text-xs"
                   />
 
@@ -358,7 +358,7 @@ export function SafetyReviewPage() {
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl action-fill px-4 text-xs font-bold text-white disabled:cursor-not-allowed disabled:tint"
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    <span>Approve for Matching</span>
+                    <span>{translate("Approve for Matching", "मिलान की मंज़ूरी दें")}</span>
                   </button>
 
                   <button
@@ -372,12 +372,12 @@ export function SafetyReviewPage() {
                     }
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-soft tint-warning px-3 text-xs font-bold color-warning"
                   >
-                    <span>Hold</span>
+                    <span>{translate("Hold", "रोकें")}</span>
                   </button>
 
                   <Confirm
                     variant="danger"
-                    title="Reject this batch?"
+                    title={translate("Reject this batch?", "बैच अस्वीकार करें?")}
                     detail="This removes the donation from matching."
 
                     onConfirm={() =>
@@ -385,12 +385,12 @@ export function SafetyReviewPage() {
                     }
                   >
                     <XCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Reject</span>
+                    <span>{translate("Reject", "अस्वीकार करें")}</span>
                   </Confirm>
 
                   <Confirm
                     variant="danger"
-                    title="Recall this batch?"
+                    title={translate("Recall this batch?", "बैच वापस बुलाएँ?")}
                     detail="This freezes uncollected allocations and alerts receivers."
 
                     onConfirm={() =>
@@ -401,7 +401,7 @@ export function SafetyReviewPage() {
                     }
                   >
                     <AlertOctagon className="h-4 w-4" aria-hidden="true" />
-                    <span>Trigger Recall</span>
+                    <span>{translate("Trigger Recall", "वापस बुलाएँ")}</span>
                   </Confirm>
                 </div>
 
@@ -413,8 +413,8 @@ export function SafetyReviewPage() {
                     step="0.5"
                     value={tempInputs[b.id] ?? ""}
                     onChange={(e) => setTempInputs((p) => ({ ...p, [b.id]: e.target.value }))}
-                    aria-label="Temperature (°C)"
-                    placeholder="Temperature (°C)"
+                    aria-label={translate("Temperature (°C)", "तापमान (°C)")}
+                    placeholder={translate("Temperature (°C)", "तापमान (°C)")}
                     className="min-h-[40px] flex-1 rounded-lg border border-soft px-2.5 text-xs"
                   />
                   <button
@@ -433,10 +433,10 @@ export function SafetyReviewPage() {
                     }}
                     className="min-h-[40px] rounded-lg border border-soft tint px-3 text-xs font-semibold"
                   >
-                    Log Manual Reading
+                    {translate("Log Manual Reading", "रीडिंग दर्ज करें")}
                   </button>
                   <span className="text-xs subdued">
-                    Checkpoints logged: {b.checkpoints.length} (manual entries; not continuous sensors)
+                    {translate("Checkpoints logged:", "दर्ज जाँच")} {b.checkpoints.length} {translate("(manual entries; not continuous sensors)", "(हाथ से दर्ज, लगातार सेंसर निगरानी नहीं)")}
                   </span>
                 </div>
               </article>

@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { PackageCheck, AlertOctagon, Refrigerator, Utensils } from "lucide-react";
 import {
@@ -30,6 +31,7 @@ import {
 import type { DietaryType, StorageClass } from "../types/annasetu";
 
 export function ReceiverDashboardPage() {
+  const translate = useTranslation();
   const {
     locale,
     activeRole,
@@ -168,8 +170,8 @@ export function ReceiverDashboardPage() {
   return (
     <>
       <SeoHead
-        title="Receiver / NGO Demand & Community Fridge — AnnaSetu"
-        description="Post receiver meal capacity, dietary and storage limits, manage community fridges, and acknowledge recalls."
+        title={translate("Receiver / NGO Demand & Community Fridge — AnnaSetu", "भोजन की माँग और सामुदायिक फ्रिज — AnnaSetu")}
+        description={translate("Post receiver meal capacity, dietary and storage limits, manage community fridges, and acknowledge recalls.", "भोजन की माँग, आहार और भंडारण की जानकारी दें।")}
         path="/receiver"
         indexable={false}
       />
@@ -185,9 +187,9 @@ export function ReceiverDashboardPage() {
         </div>
         {failed && (
           <Toast tone="warning">
-            Could not refresh server data. Local records are shown below.{" "}
+            {translate("Could not refresh server data. Local records are shown below.", "सर्वर से डेटा नहीं मिला। स्थानीय रिकॉर्ड दिखाए गए हैं।")}{" "}
             <button className="underline" onClick={() => void loadReceiverLive()}>
-              Retry
+              {translate("Retry", "फिर कोशिश करें")}
             </button>
           </Toast>
         )}
@@ -226,7 +228,7 @@ export function ReceiverDashboardPage() {
           <Card className="stack">
             <div className="flex items-center gap-2">
               <Utensils className="h-5 w-5 color-success" aria-hidden="true" />
-              <h2>Post Receiver / Shelter Demand</h2>
+              <h2>{translate("Post Receiver / Shelter Demand", "आश्रय की माँग दर्ज करें")}</h2>
             </div>
 
             <form
@@ -237,20 +239,20 @@ export function ReceiverDashboardPage() {
               className="stack-sm"
             >
               <label className="block text-xs font-semibold">
-                Shelter / NGO / Community Fridge Name *
+                {translate("Shelter / NGO / Community Fridge Name *", "आश्रय, संस्था या फ्रिज का नाम *")}
                 <input
                   type="text"
                   required
                   value={receiverName}
                   onChange={(e) => setReceiverName(e.target.value)}
-                  placeholder="e.g. Jaipur Bal Ashram"
+                  placeholder={translate("e.g. Jaipur Bal Ashram", "जैसे जयपुर बाल आश्रम")}
                   className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                 />
               </label>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-semibold">
-                  Meals / Portions Needed *
+                  {translate("Meals / Portions Needed *", "आवश्यक थालियाँ *")}
                   <input
                     type="number"
                     min={1}
@@ -262,12 +264,12 @@ export function ReceiverDashboardPage() {
                 </label>
 
                 <label className="block text-xs font-semibold">
-                  Excluded Allergens
+                  {translate("Excluded Allergens", "एलर्जी के कारण वर्जित सामग्री")}
                   <input
                     type="text"
                     value={excludedAllergens}
                     onChange={(e) => setExcludedAllergens(e.target.value)}
-                    placeholder="e.g. peanuts, shellfish"
+                    placeholder={translate("e.g. peanuts, shellfish", "जैसे मूँगफली, शेलफिश")}
                     className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
@@ -281,7 +283,7 @@ export function ReceiverDashboardPage() {
                     onChange={(e) => setVegOnly(e.target.checked)}
                     className="h-4 w-4"
                   />
-                  <span>Vegetarian Only (rejects NON_VEG)</span>
+                  <span>{translate("Vegetarian Only (rejects NON_VEG)", "केवल शाकाहारी भोजन")}</span>
                 </label>
 
                 <label className="flex items-center gap-2">
@@ -291,12 +293,12 @@ export function ReceiverDashboardPage() {
                     onChange={(e) => setIsFridge(e.target.checked)}
                     className="h-4 w-4"
                   />
-                  <span>Community Fridge (Fallback)</span>
+                  <span>{translate("Community Fridge (Fallback)", "सामुदायिक फ्रिज (वैकल्पिक)")}</span>
                 </label>
               </div>
 
               <div>
-                <span className="block text-xs font-semibold">Storage Available</span>
+                <span className="block text-xs font-semibold">{translate("Storage Available", "उपलब्ध भंडारण")}</span>
                 <div className="mt-1 flex flex-wrap gap-2">
                   {(["HOT_HELD", "CHILLED", "AMBIENT"] as const).map((sc) => (
                     <button
@@ -325,10 +327,10 @@ export function ReceiverDashboardPage() {
           </Card>
 
           <Card className="stack">
-            <h2>Incoming deliveries</h2>
+            <h2>{translate("Incoming deliveries", "आने वाली डिलीवरी")}</h2>
             {serverAllocations.length === 0 && scopedAllocations.length === 0 ? (
-              <EmptyState title="No deliveries assigned">
-                Keep your demand and storage details up to date. Matched donations will appear here.
+              <EmptyState title={translate("No deliveries assigned", "अभी कोई डिलीवरी नहीं")}>
+                {translate("Keep your demand and storage details up to date. Matched donations will appear here.", "माँग और भंडारण अपडेट रखें। मिलान के बाद दान यहाँ दिखेंगे।")}
               </EmptyState>
             ) : (
               <div className="space-y-3">
@@ -344,8 +346,8 @@ export function ReceiverDashboardPage() {
                       <StatusPill status={sa.status as "RESERVED"} />
                     </div>
                     <p>
-                      Allocated: <strong>{sa.allocated_portions}</strong> · Delivered:{" "}
-                      <strong>{sa.delivered_portions}</strong> · Score: {sa.score.toFixed(2)}
+                      {translate("Allocated:", "आवंटित")} <strong>{sa.allocated_portions}</strong> {translate("· Delivered:", "· वितरित")}{" "}
+                      <strong>{sa.delivered_portions}</strong> {translate("· Score:", "· अंक")} {sa.score.toFixed(2)}
                     </p>
                     {(sa.status === "RESERVED" || sa.status === "ASSIGNED") && (
                       <div className="flex flex-wrap gap-2 pt-1">
@@ -364,11 +366,11 @@ export function ReceiverDashboardPage() {
                           }}
                           className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                         >
-                          Accept Allocation
+                          {translate("Accept Allocation", "आवंटन स्वीकार करें")}
                         </button>
                         <Confirm
                           variant="danger"
-                          title="Release allocation?"
+                          title={translate("Release allocation?", "आवंटन छोड़ें?")}
                           detail="These portions will be available to other receivers."
 
                           onConfirm={() => {
@@ -383,7 +385,7 @@ export function ReceiverDashboardPage() {
                             );
                           }}
                         >
-                          Decline &amp; Release
+                          {translate("Decline & Release", "अस्वीकार करके छोड़ें")}
                         </Confirm>
                       </div>
                     )}
@@ -393,14 +395,14 @@ export function ReceiverDashboardPage() {
                           type="text"
                           value={qrInputs[sa.id] ?? ""}
                           onChange={(e) => setQrInputs((p) => ({ ...p, [sa.id]: e.target.value }))}
-                          aria-label="Delivery QR token"
-                          placeholder="Delivery QR token"
+                          aria-label={translate("Delivery QR token", "डिलीवरी QR टोकन")}
+                          placeholder={translate("Delivery QR token", "डिलीवरी QR टोकन")}
                           className="min-h-[36px] flex-1 rounded-lg border border-soft paper px-2 text-xs"
                         />
                         <input
                           type="number"
                           min={0}
-                          aria-label="Portions received"
+                          aria-label={translate("Portions received", "प्राप्त थालियाँ")}
                           max={sa.allocated_portions}
                           value={qtyInputs[sa.id] ?? String(sa.allocated_portions)}
                           onChange={(e) => setQtyInputs((p) => ({ ...p, [sa.id]: e.target.value }))}
@@ -431,7 +433,7 @@ export function ReceiverDashboardPage() {
                           }}
                           className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                         >
-                          Confirm Delivery QR
+                          {translate("Confirm Delivery QR", "डिलीवरी QR की पुष्टि करें")}
                         </button>
                       </div>
                     )}
@@ -451,7 +453,7 @@ export function ReceiverDashboardPage() {
                         }}
                         className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                       >
-                        Acknowledge Recall
+                        {translate("Acknowledge Recall", "वापसी सूचना स्वीकार करें")}
                       </button>
                     )}
                   </div>
@@ -463,8 +465,8 @@ export function ReceiverDashboardPage() {
                       <StatusPill status={a.status} />
                     </div>
                     <p>
-                      Allocated: <strong>{a.allocatedPortions}</strong> · Delivered:{" "}
-                      <strong>{a.deliveredPortions}</strong> · Score: {a.score}
+                      {translate("Allocated:", "आवंटित")} <strong>{a.allocatedPortions}</strong> {translate("· Delivered:", "· वितरित")}{" "}
+                      <strong>{a.deliveredPortions}</strong> {translate("· Score:", "· अंक")} {a.score}
                     </p>
                     {a.status === "RESERVED" && (
                       <div className="flex flex-wrap gap-2 pt-1">
@@ -476,11 +478,11 @@ export function ReceiverDashboardPage() {
                           }}
                           className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                         >
-                          Accept Allocation
+                          {translate("Accept Allocation", "आवंटन स्वीकार करें")}
                         </button>
                         <Confirm
                           variant="danger"
-                          title="Release allocation?"
+                          title={translate("Release allocation?", "आवंटन छोड़ें?")}
                           detail="These portions will be available to other receivers."
 
                           onConfirm={() => {
@@ -488,7 +490,7 @@ export function ReceiverDashboardPage() {
                             setMsg("Allocation released.");
                           }}
                         >
-                          Decline &amp; Release
+                          {translate("Decline & Release", "अस्वीकार करके छोड़ें")}
                         </Confirm>
                       </div>
                     )}
@@ -496,17 +498,17 @@ export function ReceiverDashboardPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-soft tint-danger p-2.5 color-danger">
                         <span className="flex items-center gap-1.5 font-bold">
                           <AlertOctagon className="h-4 w-4" aria-hidden="true" />
-                          RECALLED / HELD — Halt distribution!
+                          {translate("RECALLED / HELD — Halt distribution!", "वापस बुलाया या रोका गया। वितरण रोकें!")}
                         </span>
                         {a.recallAcknowledged ? (
-                          <span className="font-bold color-success">Acknowledged</span>
+                          <span className="font-bold color-success">{translate("Acknowledged", "सूचना स्वीकार की गई")}</span>
                         ) : (
                           <button
                             type="button"
                             onClick={() => acknowledgeRecall(a.id)}
                             className="min-h-[36px] rounded-lg action-fill px-3 text-xs font-bold text-white"
                           >
-                            Acknowledge Recall
+                            {translate("Acknowledge Recall", "वापसी सूचना स्वीकार करें")}
                           </button>
                         )}
                       </div>
@@ -516,7 +518,7 @@ export function ReceiverDashboardPage() {
               </div>
             )}
             <Chart
-              title="Portions by source"
+              title={translate("Portions by source", "स्रोत के अनुसार थालियाँ")}
               entries={["Server", "Local"].map((s) => [
                 s,
                 requests.filter((d) => d.source === s).reduce((n, d) => n + d.remaining, 0),
@@ -526,15 +528,15 @@ export function ReceiverDashboardPage() {
         </div>
 
         <Card className="stack">
-          <h2>Requests & fridge stock</h2>
+          <h2>{translate("Requests & fridge stock", "अनुरोध और फ्रिज में भोजन")}</h2>
           <Table
-            title="requests"
+            title={translate("requests", "अनुरोध")}
             rows={requests}
-            empty="Create a meal request to track it here."
+            empty={translate("Create a meal request to track it here.","यहाँ देखने के लिए भोजन का अनुरोध बनाएँ।")}
             filter={(d) => (d.remaining ? "Open" : "Filled")}
             columns={[
               {
-                label: "Receiver",
+                label: translate("Receiver", "प्राप्तकर्ता"),
                 value: (d) => d.name,
                 render: (d) => (
                   <>
@@ -544,23 +546,23 @@ export function ReceiverDashboardPage() {
                 ),
               },
               {
-                label: "Remaining",
+                label: translate("Remaining", "शेष"),
                 value: (d) => d.remaining,
-                render: (d) => d.remaining + " of " + d.required,
+                render: (d) => d.remaining + translate("of", "में से") + " " + d.required,
               },
               {
-                label: "Diet & storage",
+                label: translate("Diet & storage", "आहार और भंडारण"),
                 value: (d) => d.accepted.join("/") + " · " + d.storage.join(", ").replaceAll("_", " "),
               },
               {
-                label: "Stock",
+                label: translate("Stock", "भंडार"),
                 value: (d) => d.note || "",
                 render: (d) =>
                   d.fridge ? (
                     <div className="stack-sm">
                       <p>{d.note || "Empty fridge"}</p>
                       <label className="field">
-                        Stock note
+                        {translate("Stock note", "स्टॉक का विवरण")}
                         <input
                           value={fridgeNotes[d.id] ?? ""}
                           onChange={(e) => setFridgeNotes((p) => ({ ...p, [d.id]: e.target.value }))}
@@ -581,7 +583,7 @@ export function ReceiverDashboardPage() {
                           }
                         }}
                       >
-                        Save
+                        {translate("Save", "सहेजें")}
                       </Button>
                     </div>
                   ) : (

@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -52,6 +53,7 @@ const MULTI_PICKUP_STOPS: Array<{
 ];
 
 export function RouteMapPage() {
+  const translate = useTranslation();
   const { locale, lowDataMode } = useAnnaSetu();
   const [tileError, setTileError] = useState(false);
   const [forceLoadInLowData, setForceLoadInLowData] = useState(false);
@@ -123,8 +125,8 @@ export function RouteMapPage() {
   return (
     <>
       <SeoHead
-        title="Multi-Pickup Route Map (Jaipur) — AnnaSetu"
-        description="Visualize multi-pickup, multi-drop rescue loops across Jaipur donors and shelters within per-batch expiry windows."
+        title={translate("Multi-Pickup Route Map (Jaipur) — AnnaSetu", "जयपुर मार्ग का नक्शा — AnnaSetu")}
+        description={translate("Visualize multi-pickup, multi-drop rescue loops across Jaipur donors and shelters within per-batch expiry windows.", "समय सीमा में जयपुर में पिकअप और वितरण का रास्ता देखें।")}
         path="/routes"
         indexable={false}
       />
@@ -132,39 +134,39 @@ export function RouteMapPage() {
       <div className="stack">
         <div className="page-head">
           <h1>{locale === "hi" ? "जयपुर मार्ग" : "Jaipur rescue route"}</h1>
-          <p>3 pickups · 2 shelters · Synthetic demo route with estimated travel times</p>
+          <p>{translate("3 pickups · 2 shelters · Synthetic demo route with estimated travel times", "3 पिकअप · 2 आश्रय · डेमो मार्ग और अनुमानित यात्रा समय")}</p>
         </div>
         <div className="stats">
-          <Stat label="Vegetarian meals" value={175} icon={Utensils} />
-          <Stat label="Distance" value={totalDistanceKm + " km"} icon={Route} tone="info" />
-          <Stat label="Estimated time" value={totalEtaMinutes + " min"} icon={Clock} tone="warning" />
+          <Stat label={translate("Vegetarian meals", "शाकाहारी थालियाँ")} value={175} icon={Utensils} />
+          <Stat label={translate("Distance", "दूरी")} value={totalDistanceKm + translate("km", "किमी")} icon={Route} tone="info" />
+          <Stat label={translate("Estimated time", "अनुमानित समय")} value={totalEtaMinutes + translate("min", "मिनट")} icon={Clock} tone="warning" />
         </div>
         <div className="route-split">
           <Card className="stack">
-            <h2>Route map</h2>
+            <h2>{translate("Route map", "मार्ग का नक्शा")}</h2>
             {tileError && shouldRenderMap && (
               <Toast tone="warning">
-                Some map tiles could not load. Follow the numbered stops below.
+                {translate("Some map tiles could not load. Follow the numbered stops below.", "नक्शा पूरा नहीं खुला। नीचे दिए क्रम का पालन करें।")}
               </Toast>
             )}
             {!shouldRenderMap ? (
               <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-soft tint-warning p-8 text-center">
                 <WifiOff className="h-8 w-8 color-warning" aria-hidden="true" />
                 <p className="text-sm font-semibold color-warning">
-                  Low-Data Mode is active — OpenStreetMap tiles are paused to save mobile data.
+                  {translate("Low-Data Mode is active — OpenStreetMap tiles are paused to save mobile data.", "डेटा बचाने के लिए नक्शा रोका गया है।")}
                 </p>
                 <button
                   type="button"
                   onClick={() => setForceLoadInLowData(true)}
                   className="min-h-[44px] rounded-xl action-fill px-4 text-xs font-bold text-white"
                 >
-                  Load Map Tiles Anyway
+                  {translate("Load Map Tiles Anyway", "फिर भी नक्शा खोलें")}
                 </button>
               </div>
             ) : (
               <div
                 ref={mapContainerRef}
-                aria-label="Jaipur pickup and delivery map"
+                aria-label={translate("Jaipur pickup and delivery map", "जयपुर पिकअप और डिलीवरी का नक्शा")}
                 role="region"
                 className="h-[340px] w-full rounded-2xl border border-soft z-10 sm:h-[420px]"
               />
@@ -172,7 +174,7 @@ export function RouteMapPage() {
           </Card>
 
           <Card className="stack">
-            <h2>Stops in order</h2>
+            <h2>{translate("Stops in order", "क्रम से पड़ाव")}</h2>
             <ol className="journey stops">
               {MULTI_PICKUP_STOPS.map((stop, index) => (
                 <li key={stop.point.label} className="flex items-start gap-2">
@@ -189,7 +191,7 @@ export function RouteMapPage() {
                     <p className="subdued">{stop.detail}</p>
                     {legs[index] && (
                       <small>
-                        {legs[index].distanceKm} km · ~{legs[index].etaMinutes} min to next stop
+                        {legs[index].distanceKm} {translate("km · ~", "किमी · लगभग")}{legs[index].etaMinutes} {translate("min to next stop", "मिनट अगले पड़ाव तक")}
                       </small>
                     )}
                   </div>

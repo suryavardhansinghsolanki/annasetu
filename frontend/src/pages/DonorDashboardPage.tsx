@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/locale";
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Download, PackagePlus, Utensils, Sprout, Sparkles, Upload } from "lucide-react";
@@ -57,6 +58,7 @@ const QUICK_TEMPLATES: Array<{
 ];
 
 export function DonorDashboardPage() {
+  const translate = useTranslation();
   const { locale, activeRole, activeOrgId, organisations, batches, allocations, createDonationBatch } =
     useAnnaSetu();
   const donorOrgs = organisations.filter((o) => o.role === "donor");
@@ -269,8 +271,8 @@ export function DonorDashboardPage() {
   return (
     <>
       <SeoHead
-        title="Donor Dashboard (<60s Surplus Post) — AnnaSetu"
-        description="Post surplus food with saved templates, mandatory safety declarations, and live spoilage countdown."
+        title={translate("Donor Dashboard (<60s Surplus Post) — AnnaSetu", "दानदाता डैशबोर्ड — AnnaSetu")}
+        description={translate("Post surplus food with saved templates, mandatory safety declarations, and live spoilage countdown.", "भोजन की जानकारी, सुरक्षा घोषणा और बचा समय देखें।")}
         path="/donor"
         indexable={false}
       />
@@ -290,9 +292,9 @@ export function DonorDashboardPage() {
         </div>
         {offline && (
           <Toast tone="warning">
-            Could not load server records. Showing local data.{" "}
+            {translate("Could not load server records. Showing local data.", "सर्वर से रिकॉर्ड नहीं मिले। स्थानीय डेटा दिखाया गया है।")}{" "}
             <button onClick={() => void loadDonorLive()} className="underline">
-              Retry
+              {translate("Retry", "फिर कोशिश करें")}
             </button>
           </Toast>
         )}
@@ -353,7 +355,7 @@ export function DonorDashboardPage() {
               <h3>{hi ? "भोजन का विवरण" : "Food details"}</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-semibold">
-                  Donor Organisation
+                  {translate("Donor Organisation", "दानदाता संस्था")}
                   <select
                     value={donorOrgId}
                     onChange={(e) => setDonorOrgId(e.target.value)}
@@ -368,7 +370,7 @@ export function DonorDashboardPage() {
                 </label>
 
                 <label className="block text-xs font-semibold">
-                  Food Item / Dish Name *
+                  {translate("Food Item / Dish Name *", "व्यंजन का नाम *")}
                   <input
                     type="text"
                     required
@@ -381,33 +383,33 @@ export function DonorDashboardPage() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <label className="block text-xs font-semibold">
-                  Food Category *
+                  {translate("Food Category *", "भोजन की श्रेणी *")}
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as FoodCategory)}
                     className="mt-1 min-h-[44px] w-full rounded-xl border border-soft paper px-3 text-sm"
                   >
-                    <option value="COOKED_STAPLES">Cooked Staples (4h)</option>
-                    <option value="HIGH_RISK_COOKED">High-Risk Dairy/Meat/Egg (2h)</option>
-                    <option value="BAKERY_DRY">Bakery / Dry Snacks (12h)</option>
-                    <option value="PACKAGED_SEALED">Packaged Sealed (24h)</option>
+                    <option value="COOKED_STAPLES">{translate("Cooked Staples (4h)", "पका भोजन (4 घंटे)")}</option>
+                    <option value="HIGH_RISK_COOKED">{translate("High-Risk Dairy/Meat/Egg (2h)", "दूध, मांस या अंडे (2 घंटे)")}</option>
+                    <option value="BAKERY_DRY">{translate("Bakery / Dry Snacks (12h)", "बेकरी या सूखा नाश्ता (12 घंटे)")}</option>
+                    <option value="PACKAGED_SEALED">{translate("Packaged Sealed (24h)", "सीलबंद पैकेट (24 घंटे)")}</option>
                   </select>
                 </label>
 
                 <label className="block text-xs font-semibold">
-                  Dietary Type *
+                  {translate("Dietary Type *", "आहार *")}
                   <select
                     value={dietary}
                     onChange={(e) => setDietary(e.target.value as DietaryType)}
                     className="mt-1 min-h-[44px] w-full rounded-xl border border-soft paper px-3 text-sm"
                   >
-                    <option value="VEG">Vegetarian (VEG)</option>
-                    <option value="NON_VEG">Non-Vegetarian (NON_VEG)</option>
+                    <option value="VEG">{translate("Vegetarian (VEG)", "शाकाहारी")}</option>
+                    <option value="NON_VEG">{translate("Non-Vegetarian (NON_VEG)", "मांसाहारी")}</option>
                   </select>
                 </label>
 
                 <label className="block text-xs font-semibold">
-                  Portions / Meals *
+                  {translate("Portions / Meals *", "थालियाँ *")}
                   <input
                     type="number"
                     min={1}
@@ -422,7 +424,7 @@ export function DonorDashboardPage() {
               <h3>{hi ? "समय और भंडारण" : "Timing & storage"}</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-semibold">
-                  Cooked (mins ago) *
+                  {translate("Cooked (mins ago) *", "कितने मिनट पहले पकाया *")}
                   <input
                     type="number"
                     min={0}
@@ -434,7 +436,7 @@ export function DonorDashboardPage() {
                 </label>
 
                 <label className="block text-xs font-semibold">
-                  Declared Use-By (hrs)
+                  {translate("Declared Use-By (hrs)", "उपयोग की समय सीमा (घंटे)")}
                   <input
                     type="number"
                     min={1}
@@ -446,27 +448,27 @@ export function DonorDashboardPage() {
                 </label>
 
                 <label className="block text-xs font-semibold">
-                  Storage Condition *
+                  {translate("Storage Condition *", "भंडारण *")}
                   <select
                     value={storageClass}
                     onChange={(e) => setStorageClass(e.target.value as StorageClass)}
                     className="mt-1 min-h-[44px] w-full rounded-xl border border-soft paper px-3 text-sm"
                   >
-                    <option value="HOT_HELD">Hot-Held (&gt;60°C)</option>
-                    <option value="CHILLED">Chilled (&lt;5°C)</option>
-                    <option value="AMBIENT">Ambient Room Temp</option>
-                    <option value="FROZEN">Frozen</option>
+                    <option value="HOT_HELD">{translate("Hot-Held (>60°C)", "गर्म रखा (>60°C)")}</option>
+                    <option value="CHILLED">{translate("Chilled (<5°C)", "ठंडा रखा (<5°C)")}</option>
+                    <option value="AMBIENT">{translate("Ambient Room Temp", "कमरे का तापमान")}</option>
+                    <option value="FROZEN">{translate("Frozen", "जमा हुआ")}</option>
                   </select>
                 </label>
 
                 <label className="block text-xs font-semibold">
-                  Manual Temp (°C)
+                  {translate("Manual Temp (°C)", "दर्ज तापमान (°C)")}
                   <input
                     type="number"
                     step="0.5"
                     value={temperatureCelsius}
                     onChange={(e) => setTemperatureCelsius(e.target.value)}
-                    placeholder="Optional"
+                    placeholder={translate("Optional", "वैकल्पिक")}
                     className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-sm"
                   />
                 </label>
@@ -474,7 +476,7 @@ export function DonorDashboardPage() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-semibold">
-                  Handling History *
+                  {translate("Handling History *", "रखरखाव का विवरण *")}
                   <textarea
                     rows={3}
                     required
@@ -485,7 +487,7 @@ export function DonorDashboardPage() {
                 </label>
 
                 <label className="block text-xs font-semibold">
-                  Declared Allergens (comma-separated)
+                  {translate("Declared Allergens (comma-separated)", "एलर्जी के कारक (अल्पविराम से अलग करें)")}
                   <input
                     type="text"
                     value={allergensText}
@@ -498,7 +500,7 @@ export function DonorDashboardPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="relative flex min-h-[44px] cursor-pointer items-center gap-2 overflow-hidden rounded-xl border border-dashed border-soft tint px-3 py-2 text-xs font-semibold">
                   <Upload className="h-4 w-4 color-success" aria-hidden="true" />
-                  <span>Evidence Photo: {photoName || "Upload JPEG/PNG"}</span>
+                  <span>{translate("Evidence Photo:", "प्रमाण के लिए फ़ोटो")} {photoName || "Upload JPEG/PNG"}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -508,12 +510,12 @@ export function DonorDashboardPage() {
                 </label>
 
                 <label className="block text-xs font-semibold">
-                  Photo Hash (Duplicate Check)
+                  {translate("Photo Hash (Duplicate Check)", "फ़ोटो हैश (दोहराव की जाँच)")}
                   <input
                     type="text"
                     value={photoHash}
                     onChange={(e) => setPhotoHash(e.target.value)}
-                    placeholder="Leave blank to test PHOTO_EVIDENCE_MISSING"
+                    placeholder={translate("Leave blank to test PHOTO_EVIDENCE_MISSING", "फ़ोटो न होने का परीक्षण करने के लिए खाली छोड़ें")}
                     className="mt-1 min-h-[44px] w-full rounded-xl border border-soft px-3 text-xs font-mono"
                   />
                 </label>
@@ -527,7 +529,7 @@ export function DonorDashboardPage() {
                     onChange={(e) => setAlreadyServed(e.target.checked)}
                     className="h-4 w-4"
                   />
-                  <span>Food was already served or plated to customers (triggers REJECTED)</span>
+                  <span>{translate("Food was already served or plated to customers (triggers REJECTED)", "भोजन पहले ही परोसा गया था (दान अस्वीकार होगा)")}</span>
                 </label>
 
                 <label className="flex items-center gap-2 font-semibold">
@@ -537,7 +539,7 @@ export function DonorDashboardPage() {
                     onChange={(e) => setAllergensDeclared(e.target.checked)}
                     className="h-4 w-4"
                   />
-                  <span>Known allergens are accurately declared above</span>
+                  <span>{translate("Known allergens are accurately declared above", "एलर्जी के ज्ञात कारक सही बताए गए हैं")}</span>
                 </label>
 
                 <label className="flex items-center gap-2 font-semibold">
@@ -548,7 +550,7 @@ export function DonorDashboardPage() {
                     className="h-4 w-4"
                   />
                   <span>
-                    Donor declaration: surplus is genuine, unserved, and stored hygienically until pickup
+                    {translate("Donor declaration: surplus is genuine, unserved, and stored hygienically until pickup", "मैं पुष्टि करता हूँ कि यह अतिरिक्त भोजन परोसा नहीं गया और पिकअप तक स्वच्छ रखा जाएगा")}
                   </span>
                 </label>
               </div>
@@ -564,7 +566,7 @@ export function DonorDashboardPage() {
                 {submitFeedback}{" "}
                 {activeRole === "admin" && (
                   <Link to="/safety" className="text-link">
-                    Safety queue
+                    {translate("Safety queue", "सुरक्षा समीक्षा")}
                   </Link>
                 )}
               </Toast>
@@ -573,40 +575,39 @@ export function DonorDashboardPage() {
           <aside className="space-y-4">
             {selectedDonor && (
               <Card className="stack">
-                <h2>Donor Trust Indicator</h2>
+                <h2>{translate("Donor Trust Indicator", "दानदाता की विश्वसनीयता")}</h2>
                 <p className="text-xs subdued">{selectedDonor.name}</p>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-xl tint p-2.5">
-                    <span className="subdued">Status</span>
+                    <span className="subdued">{translate("Status", "स्थिति")}</span>
                     <p className="font-bold">{selectedDonor.verificationStatus}</p>
                   </div>
                   <div className="rounded-xl tint p-2.5">
-                    <span className="subdued">Violations</span>
+                    <span className="subdued">{translate("Violations", "उल्लंघन")}</span>
                     <p className="font-bold">{selectedDonor.violationsCount}</p>
                   </div>
                   <div className="rounded-xl tint p-2.5">
-                    <span className="subdued">Accuracy</span>
+                    <span className="subdued">{translate("Accuracy", "सटीकता")}</span>
                     <p className="font-bold">{Math.round(selectedDonor.reliabilityScore * 100)}%</p>
                   </div>
                   <div className="rounded-xl tint p-2.5">
-                    <span className="subdued">Normal Max</span>
-                    <p className="font-bold">{selectedDonor.normalMaxPortions} portions</p>
+                    <span className="subdued">{translate("Normal Max", "सामान्य अधिकतम")}</span>
+                    <p className="font-bold">{selectedDonor.normalMaxPortions} {translate("portions", "थालियाँ")}</p>
                   </div>
                 </div>
                 <p className="text-xs subdued">
-                  Trust indicator routes risky donors to manual review; it never ranks or promotes food.
+                  {translate("Trust indicator routes risky donors to manual review; it never ranks or promotes food.", "जोखिम होने पर मानवीय समीक्षा होती है। इस संकेतक से भोजन को प्राथमिकता नहीं मिलती।")}
                 </p>
               </Card>
             )}
 
             <Card className="stack">
-              <h2>Monthly Impact Statement (Non-Tax)</h2>
+              <h2>{translate("Monthly Impact Statement (Non-Tax)", "मासिक प्रभाव विवरण (कर प्रमाण नहीं)")}</h2>
               <p className="text-xs subdued">
-                Confirmed delivered meals: <strong>{confirmedMealsForDonor}</strong>. Section 80G
-                excludes in-kind food donations.
+                {translate("Confirmed delivered meals:", "पुष्ट डिलीवरी की थालियाँ")} <strong>{confirmedMealsForDonor}</strong>{translate(". Section 80G excludes in-kind food donations.", "। वस्तु के रूप में भोजन दान पर धारा 80G लागू नहीं होती।")}
               </p>
               <Chart
-                title="Local portions by category"
+                title={translate("Local portions by category", "श्रेणी के अनुसार स्थानीय थालियाँ")}
                 entries={["COOKED_STAPLES", "HIGH_RISK_COOKED", "BAKERY_DRY", "PACKAGED_SEALED"].map(
                   (cat) => [
                     cat.replaceAll("_", " ").toLowerCase(),
@@ -622,7 +623,7 @@ export function DonorDashboardPage() {
                 className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-soft tint px-3 text-xs font-bold"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Download statement (JSON)</span>
+                <span>{translate("Download statement (JSON)", "विवरण डाउनलोड करें (JSON)")}</span>
               </button>
             </Card>
           </aside>
@@ -631,12 +632,12 @@ export function DonorDashboardPage() {
           <h2>{hi ? "दान और समय सीमा" : "Donation history & time remaining"}</h2>
           <Table
             rows={history}
-            title="donations"
-            empty="Submit a surplus donation to start tracking your first batch."
+            title={translate("donations", "दान")}
+            empty={translate("Submit a surplus donation to start tracking your first batch.","पहला बैच देखने के लिए अतिरिक्त भोजन का दान दर्ज करें।")}
             filter={(b) => b.status}
             columns={[
               {
-                label: "Batch",
+                label: translate("Batch", "बैच"),
                 value: (b) => b.name + " " + b.code,
                 render: (b) => (
                   <>
@@ -647,7 +648,7 @@ export function DonorDashboardPage() {
                 ),
               },
               {
-                label: "Remaining",
+                label: translate("Remaining", "शेष"),
                 value: (b) => b.portions,
                 render: (b) => (
                   <>
@@ -657,12 +658,12 @@ export function DonorDashboardPage() {
                 ),
               },
               {
-                label: "Status",
+                label: translate("Status", "स्थिति"),
                 value: (b) => b.status,
                 render: (b) => <StatusPill status={b.status} />,
               },
               {
-                label: "Use by",
+                label: translate("Use by", "उपयोग की सीमा"),
                 value: (b) => b.end,
                 render: (b) => (
                   <SpoilageTimerBadge
@@ -673,11 +674,11 @@ export function DonorDashboardPage() {
                 ),
               },
               {
-                label: "Details",
+                label: translate("Details", "विवरण"),
                 value: () => "",
                 render: (b) => (
                   <Link className="text-link" to={"/passport/" + b.id}>
-                    Passport
+                    {translate("Passport", "पासपोर्ट")}
                   </Link>
                 ),
               },
