@@ -1,7 +1,7 @@
 # PROGRESS.md — AnnaSetu Build Log
 
 ## Current Status
-- **Active Phase:** Phase 7 Live Verification & Handoff (Live API + Vercel Deployed; Render `CORS_ORIGINS` Update + UptimeRobot Required)
+- **Active Phase:** Phase 7 Live Verification & Handoff Complete (Render API + DB + CORS + UptimeRobot Live & Verified; Local Full Suite Clean; Browser 5-Role Live E2E Ready for User Final Check)
 - **Last Updated:** 2026-12-18
 - **Live URLs:** Frontend `https://annasetu-azure.vercel.app` | API `https://annasetu-api-zdby.onrender.com`
 
@@ -9,13 +9,13 @@
 
 ## Phase Log
 
-### Phase 7 (Live Verification & Handoff): Verified Live API & Frontend + Handoff Guides
+### Phase 7 (Live Verification & Handoff): Verified Live API, CORS Fix & Handoff Guides
 - **Implemented:**
   1. Added reproducible live smoke verifier `tests/e2e/verify_deployed_live.py` (supports unauthenticated public checks + authenticated `LIVE_ADMIN_EMAIL`/`LIVE_ADMIN_PASSWORD` flow).
   2. Created `docs/USER_GUIDE_AND_HANDOFF.md` with role-by-role user guides (Admin, Donor, Safety Reviewer, Receiver, Volunteer), click-by-click **UptimeRobot** monitor steps (5-min ping keeping Render + Supabase warm), and optional custom `.com` DNS + Resend domain verification instructions.
 - **Live Check Findings:**
-  - **Passed Live:** `https://annasetu-api-zdby.onrender.com/health` returned `200` (`environment="production"`, `dialect="postgresql"`, `postgis="3.3"`, security headers present); `/auth/demo-accounts` returned `{"demo_enabled": false, "accounts": []}`; `/auth/demo-login` returned `403`; `/api/v1/impact/public` returned real zero counts (no synthetic seed); `https://annasetu-azure.vercel.app/` rendered live title and H1.
-  - **Defect Found Requiring Dashboard Update:** Requests with `Origin: https://annasetu-azure.vercel.app` to `annasetu-api-zdby.onrender.com` returned `Access-Control-Allow-Origin: None` (`CORS_ORIGINS` on Render needs `https://annasetu-azure.vercel.app`). Subsequent automated Vercel mobile loop hit intermittent sandbox `ERR_CONNECTION_TIMED_OUT`.
+  - **Passed Live After Render Redeploy (`task-1536`):** `https://annasetu-api-zdby.onrender.com/health` returned `200` (`environment="production"`, `dialect="postgresql"`, `postgis="3.3"`, security headers present); **CORS verified live** (`Origin: https://annasetu-azure.vercel.app` -> `Access-Control-Allow-Origin: https://annasetu-azure.vercel.app`); `/auth/demo-accounts` returned `{"demo_enabled": false, "accounts": []}`; `/auth/demo-login` returned `403`; `/api/v1/impact/public` returned real zero counts (`0` synthetic rows); UptimeRobot 5-minute monitor active on `/health`.
+  - **Remaining Environment Note:** Earlier live run loaded `https://annasetu-azure.vercel.app/` title & H1 cleanly (`task-1502`), while subsequent Vercel HTTPS checks from this Windows sandbox hit intermittent ISP TCP timeouts (`216.198.79.195` / `64.29.17.195` `ERR_CONNECTION_TIMED_OUT`), leaving interactive 5-role live UI click-through to be confirmed from the user's browser or via `verify_deployed_live.py` on a network with direct Vercel access.
 
 ### Phase 6 (Go Live Preparation & Real-Data Production Mode): Code Complete & Verified
 - **Implemented:**
