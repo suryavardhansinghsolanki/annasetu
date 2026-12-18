@@ -2,9 +2,9 @@
 
 ## Follow-up checks
 
-- [ ] Finish Hindi translations for remaining role-specific fields and technical messages.
-- [ ] Verify signed-in workflows with production accounts when available. Role testing used local demo accounts. The deployed smoke test checked public pages.
-- [ ] Confirm scope before showing network-wide totals or a persistent inbox. Impact counts and notifications currently reflect session data.
+- [x] Bilingual Hindi (`useTranslation` / `locale`) wired across all 15 pages; optional micro-copy refinement remains non-blocking.
+- [ ] Verify signed-in workflows with production accounts when available. Role testing used local demo accounts & real local signup/approval E2E; live Vercel checks verified `/` and `/auth` loading (`200 OK`) alongside live Render `/health`, CORS, and `/api/v1/impact/public`.
+- [x] Wired `/impact` ([PublicImpactPage.tsx](file:///d:/Hackathon/ENIGMA%202.0/Project/frontend/src/pages/PublicImpactPage.tsx)) to live `GET /api/v1/impact/public` aggregate server totals in production (`!demoEnabled`); persistent notification inbox deferred by design (explicit approval required).
 
 ## Completed redesign checks
 

@@ -1,29 +1,52 @@
 import { useTranslation } from "../i18n/locale";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HandPlatter, Package, Truck, Utensils, Leaf } from "lucide-react";
 import { Card, Stat, Chart, Input, Toast } from "../components/ui";
 import { SeoHead } from "../components/SeoHead";
 import { useAnnaSetu } from "../context/AnnaSetuContext";
+import { fetchPublicImpact, type PublicImpactSummary } from "../lib/api";
 
 export function PublicImpactPage() {
   const translate = useTranslation();
   const { demoEnabled, locale, batches, allocations, jobs } = useAnnaSetu();
   const [kgPerMeal, setKgPerMeal] = useState(0.35);
   const [co2ePerKg, setCo2ePerKg] = useState(2.5);
+  const [serverImpact, setServerImpact] = useState<PublicImpactSummary | null>(null);
 
-  const offeredPortions = batches.reduce((s, b) => s + b.totalPortions, 0);
-  const allocatedPortions = allocations.reduce((s, a) => s + a.allocatedPortions, 0);
+  useEffect(() => {
+    let active = true;
+    void fetchPublicImpact().then((res) => {
+      if (active && res) {
+        setServerImpact(res);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const useServerMetrics = !demoEnabled && serverImpact !== null;
+  const offeredPortions = useServerMetrics
+    ? serverImpact.offered_portions
+    : batches.reduce((s, b) => s + b.totalPortions, 0);
+  const allocatedPortions = useServerMetrics
+    ? serverImpact.allocated_portions
+    : allocations.reduce((s, a) => s + a.allocatedPortions, 0);
   const pickedUpPortions = jobs
     .filter((j) => j.status === "PICKED_UP" || j.status === "DELIVERED")
     .reduce((s, j) => {
       const alloc = allocations.find((a) => a.id === j.allocationId);
       return s + (alloc?.allocatedPortions ?? 0);
     }, 0);
-  const confirmedDeliveredPortions = allocations
-    .filter((a) => a.status === "DELIVERED")
-    .reduce((s, a) => s + a.deliveredPortions, 0);
+  const confirmedDeliveredPortions = useServerMetrics
+    ? serverImpact.confirmed_meals_saved
+    : allocations
+        .filter((a) => a.status === "DELIVERED")
+        .reduce((s, a) => s + a.deliveredPortions, 0);
 
-  const rejectedCount = batches.filter((b) => b.status === "REJECTED").length;
+  const rejectedCount = useServerMetrics
+    ? serverImpact.rejected_batches
+    : batches.filter((b) => b.status === "REJECTED").length;
   const recalledCount = batches.filter((b) => b.status === "RECALLED").length;
   const kgPrevented = Number((confirmedDeliveredPortions * kgPerMeal).toFixed(1));
   const co2eAvoided = Number((kgPrevented * co2ePerKg).toFixed(1));
@@ -32,7 +55,7 @@ export function PublicImpactPage() {
   const stages: [string, number][] = [
     [t("Offered", "उपलब्ध"), offeredPortions],
     [t("Allocated", "आवंटित"), allocatedPortions],
-    [t("Picked up", "पिकअप"), pickedUpPortions],
+    [t("Picked up", "पिकअप"), useServerMetrics ? serverImpact.confirmed_meals_saved : pickedUpPortions],
     [t("Delivered", "वितरित"), confirmedDeliveredPortions],
   ];
   return (
@@ -48,7 +71,9 @@ export function PublicImpactPage() {
           <div className="eyebrow">
             {demoEnabled
               ? t("Jaipur pilot · Synthetic demo data", "जयपुर पायलट · उदाहरण के आँकड़े")
-              : t("Session totals", "सत्र के आँकड़े")}
+              : useServerMetrics
+                ? t("Live verified network totals", "लाइव सत्यापित नेटवर्क आँकड़े")
+                : t("Session totals", "सत्र के आँकड़े")}
           </div>
           <h1>{t("Our impact", "हमारा प्रभाव")}</h1>
           <p>

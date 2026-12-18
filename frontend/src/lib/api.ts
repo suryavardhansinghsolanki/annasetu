@@ -656,6 +656,25 @@ export async function verifyServerOrganisation(
   await apiRequest(`/api/v1/organisations/${orgId}/verify`, { method: "POST", body: JSON.stringify({ status }) }, true);
 }
 
+export interface PublicImpactSummary {
+  offered_portions: number;
+  allocated_portions: number;
+  confirmed_meals_saved: number;
+  food_waste_prevented_kg: number;
+  co2e_avoided_kg: number;
+  rejected_batches: number;
+  assumptions: { kg_per_meal: number; co2e_per_kg: number };
+  privacy_note: string;
+}
+
+export async function fetchPublicImpact(): Promise<PublicImpactSummary | null> {
+  try {
+    return await apiRequest<PublicImpactSummary>("/api/v1/impact/public", { method: "GET" });
+  } catch {
+    return null;
+  }
+}
+
 export function formatUtcAsIst(isoUtc: string): string {
   const date = new Date(isoUtc);
   if (Number.isNaN(date.getTime())) {

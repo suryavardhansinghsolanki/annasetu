@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import uuid
 
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
 from app.core.config import Settings
 from app.db.base import Base
 from app.db.models import AuditEvent, Organisation, User
 from app.main import create_app
-from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 
 def test_admin_self_signup_and_sponsor_role_rejected(client: TestClient) -> None:

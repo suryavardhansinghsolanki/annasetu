@@ -93,6 +93,8 @@ def main() -> int:
 
     try:
         wait_http("http://127.0.0.1:8000/api/v1/health")
+        if api_proc.poll() is not None:
+            raise RuntimeError("API test server failed to start on port 8000 (port may already be in use).")
         wait_http("http://127.0.0.1:4173/")
 
         with sync_playwright() as p:
