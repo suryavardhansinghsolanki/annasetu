@@ -15,7 +15,7 @@ from app.services.storage import store_private_evidence
 
 
 def test_supabase_storage_upload_and_signed_url(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[tuple[str, str]] = []
+    calls: list[tuple[str, str, dict[str, str]]] = []
 
     class FakeResponse:
         def __init__(self, status_code: int, json_data: dict[str, object] | None = None) -> None:
@@ -39,8 +39,8 @@ def test_supabase_storage_upload_and_signed_url(monkeypatch: pytest.MonkeyPatch)
         def __exit__(self, *args: object) -> None:
             return None
 
-        def post(self, url: str, **kwargs: object) -> FakeResponse:
-            calls.append(("POST", url))
+        def post(self, url: str, headers: dict[str, str] | None = None, **kwargs: object) -> FakeResponse:
+            calls.append(("POST", url, headers or {}))
             if "/object/sign/" in url:
                 return FakeResponse(200, {"signedURL": "/object/sign/annasetu-evidence/key.jpg?token=abc"})
             return FakeResponse(200, {"Key": "annasetu-evidence/key.jpg"})
@@ -55,7 +55,7 @@ def test_supabase_storage_upload_and_signed_url(monkeypatch: pytest.MonkeyPatch)
     cfg = Settings(
         STORAGE_PROVIDER="supabase",
         SUPABASE_URL="https://demo-ref.supabase.co",
-        SUPABASE_SERVICE_ROLE_KEY="sb_service_role_secret_test",
+        SUPABASE_SERVICE_ROLE_KEY="sb_secret_modern_key_example",
         SUPABASE_STORAGE_BUCKET="annasetu-evidence",
     )
     stored = store_private_evidence(
@@ -65,6 +65,8 @@ def test_supabase_storage_upload_and_signed_url(monkeypatch: pytest.MonkeyPatch)
     )
     assert len(calls) == 2
     assert "/storage/v1/object/annasetu-evidence/" in calls[0][1]
+    assert "Authorization" not in calls[0][2]
+    assert calls[0][2]["apikey"] == "sb_secret_modern_key_example"
     assert "/storage/v1/object/sign/annasetu-evidence/" in calls[1][1]
     assert stored.signed_url == "https://demo-ref.supabase.co/storage/v1/object/sign/annasetu-evidence/key.jpg?token=abc"
 

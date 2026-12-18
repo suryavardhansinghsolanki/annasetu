@@ -91,10 +91,11 @@ def store_private_evidence(
             )
         base_url = settings.SUPABASE_URL.rstrip("/")
         bucket = settings.SUPABASE_STORAGE_BUCKET
-        headers = {
-            "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
-            "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
-        }
+        secret_key = settings.SUPABASE_SERVICE_ROLE_KEY.strip()
+        # Modern Supabase `sb_secret_*` keys are opaque (non-JWT) and must be sent only via `apikey`.
+        headers: dict[str, str] = {"apikey": secret_key}
+        if not secret_key.startswith("sb_secret_"):
+            headers["Authorization"] = f"Bearer {secret_key}"
         with httpx.Client(timeout=10.0) as client:
             upload_resp = client.post(
                 f"{base_url}/storage/v1/object/{bucket}/{key}",
