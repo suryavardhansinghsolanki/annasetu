@@ -25,6 +25,9 @@ def _parse_sender(email_from: str) -> tuple[str, str]:
     if "<" in raw and ">" in raw:
         name, addr = raw.split("<", 1)
         return name.strip().strip('"') or "AnnaSetu", addr.split(">", 1)[0].strip()
+    parts = raw.split()
+    if len(parts) >= 2 and "@" in parts[-1]:
+        return " ".join(parts[:-1]).strip().strip('"') or "AnnaSetu", parts[-1].strip()
     return "AnnaSetu", raw
 
 
