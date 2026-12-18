@@ -24,7 +24,7 @@ export function SeoHead({ title, description, path, indexable = false }: SeoHead
     ensureMeta("description", description);
     ensureMeta("robots", indexable ? "index, follow" : "noindex, nofollow");
 
-    const siteUrl = (import.meta.env.VITE_SITE_URL || "https://annasetu.vercel.app").replace(
+    const siteUrl = (import.meta.env.VITE_SITE_URL || "https://annasetu-azure.vercel.app").replace(
       /\/+$/,
       ""
     );

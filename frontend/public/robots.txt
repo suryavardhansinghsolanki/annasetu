@@ -11,4 +11,4 @@ Disallow: /volunteer
 Disallow: /sponsor
 Disallow: /api/
 
-Sitemap: https://annasetu.vercel.app/sitemap.xml
+Sitemap: https://annasetu-azure.vercel.app/sitemap.xml
